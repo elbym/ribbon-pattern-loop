@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, describe, STYLES, randomSeed } from './engine/index.js';
+import { generate, describe, STYLES, OPTIONS, randomSeed } from './engine/index.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,7 +11,12 @@ const DEFAULTS = {
   stroke: 0.5,
   symmetric: false,
   length: 200,
+  // Ornament-Optionen: Bitmaske in Reihenfolge von OPTIONS
+  // Standard: Strichstärken, Begleitlinien, Organisch, Zwickel
+  opts: 0b01001011,
 };
+const optOn = (k) => !!(state.opts & (1 << OPTIONS.findIndex((o) => o.key === k)));
+const optsObj = () => Object.fromEntries(OPTIONS.map((o) => [o.key, optOn(o.key)]));
 
 const state = { ...DEFAULTS, ...readHash() };
 if (!state.seed) state.seed = randomSeed();
@@ -32,6 +37,28 @@ for (const key of styleOrder) {
   });
   $('styles').append(b);
 }
+
+// --- Ornament-Schalter -------------------------------------------------------
+OPTIONS.forEach((o, i) => {
+  const b = document.createElement('button');
+  b.className = 'chip opt';
+  b.type = 'button';
+  b.textContent = o.label;
+  b.title = o.hint;
+  b.dataset.bit = i;
+  b.addEventListener('click', () => {
+    state.opts ^= 1 << i;
+    $('optHint').textContent = `${o.label}: ${o.hint}`;
+    update();
+  });
+  $('opts').append(b);
+});
+$('optsRandom').addEventListener('click', () => {
+  // Strichstärken bleibt an, der Rest wird gewürfelt
+  state.opts = (Math.floor(Math.random() * 256) | 1) & 0xff;
+  $('optHint').textContent = '';
+  update();
+});
 
 // --- Regler ---------------------------------------------------------------
 const bind = (id, key, parse = Number) => {
@@ -137,6 +164,7 @@ function update() {
     length: state.length,
     repeats: state.repeats,
     strokeWidth: state.stroke,
+    opts: optsObj(),
   });
   // Vorschau: feste mm-Angaben entfernen, damit die Grafik die Breite füllt
   $('preview').innerHTML = current.svg.replace(/ width="[^"]+mm" height="[^"]+mm"/, ' width="100%"');
@@ -147,7 +175,12 @@ function update() {
   $('complexityOut').textContent = `${Math.round(state.complexity)} %`;
   $('strokeOut').textContent = `${state.stroke.toFixed(2)} mm`;
   $('back').disabled = !seedHistory.length;
-  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.style === state.style));
+  document.querySelectorAll('.chip[data-style]').forEach((c) => c.classList.toggle('on', c.dataset.style === state.style));
+  document.querySelectorAll('.chip.opt').forEach((c) => {
+    const on = !!(state.opts & (1 << +c.dataset.bit));
+    c.classList.toggle('on', on);
+    c.setAttribute('aria-pressed', on);
+  });
   writeHash();
 }
 
@@ -156,7 +189,7 @@ function writeHash() {
   try {
     const p = new URLSearchParams({
       s: state.seed, st: state.style, r: state.repeats, c: Math.round(state.complexity),
-      w: state.stroke, m: state.symmetric ? 1 : 0, l: state.length,
+      w: state.stroke, m: state.symmetric ? 1 : 0, l: state.length, o: state.opts,
     });
     window.history.replaceState(null, '', '#' + p.toString());
   } catch { /* in eingebetteten Ansichten evtl. nicht erlaubt */ }
@@ -168,8 +201,9 @@ function readHash() {
     const o = {
       seed: +p.get('s'), style: p.get('st'), repeats: +p.get('r'), complexity: +p.get('c'),
       stroke: +p.get('w'), symmetric: p.get('m') === '1', length: +p.get('l'),
+      opts: p.has('o') ? +p.get('o') : undefined,
     };
-    return Object.fromEntries(Object.entries(o).filter(([k, v]) => (k === 'symmetric' ? true : v)));
+    return Object.fromEntries(Object.entries(o).filter(([k, v]) => (k === 'symmetric' || k === 'opts' ? v !== undefined : v)));
   } catch {
     return {};
   }

@@ -3,6 +3,7 @@
 //   filler: schmale Füllzeilen zwischen Linien
 //   fringe: Abschlusskante unten (zeigt nach außen)
 //   seps:   Arten der Trennlinien
+//   organic: zusätzliche Gewichte, die nur mit der Option "Organisch" dazukommen
 // Neuer Stil = neuer Eintrag hier. Neue Grundform = Eintrag in motifs.js + hier gewichten.
 
 export const STYLES = {
@@ -12,7 +13,7 @@ export const STYLES = {
     filler: { beads: 3, ladder: 2, dots: 2, lattice: 1, drops: 1, zigzag: 1, fan: 1 },
     fringe: { scallop: 2, drops: 3, zigzag: 1, dots: 1, beads: 1, fan: 1 },
     seps: { single: 2, double: 3, thick: 1 },
-    fillBias: 0.35,
+    organic: { main: { paisley: 4, lotus: 4, vine: 2 }, filler: { leaves: 2, vine: 1 }, fringe: { lotus: 1, leaves: 1 } },
   },
   deco: {
     label: 'Art déco',
@@ -20,6 +21,7 @@ export const STYLES = {
     filler: { ladder: 3, zigzag: 2, diamonds: 2, lattice: 1 },
     fringe: { zigzag: 2, steps: 1, diamonds: 1, ladder: 1 },
     seps: { double: 2, thick: 3, single: 1 },
+    organic: { main: { lotus: 3 }, filler: { leaves: 1 }, fringe: { lotus: 1 } },
   },
   geometric: {
     label: 'Geometrisch',
@@ -27,6 +29,7 @@ export const STYLES = {
     filler: { lattice: 2, dots: 2, zigzag: 2, ladder: 1, diamonds: 2 },
     fringe: { zigzag: 3, diamonds: 1, dots: 1 },
     seps: { single: 2, double: 2, thick: 2 },
+    organic: { main: { lotus: 1, paisley: 1 }, filler: { leaves: 2 }, fringe: { leaves: 1 } },
   },
   antik: {
     label: 'Antik',
@@ -34,13 +37,17 @@ export const STYLES = {
     filler: { beads: 2, dots: 2, ladder: 1, spiral: 1, meander: 1 },
     fringe: { scallop: 1, zigzag: 1, dots: 1, beads: 1 },
     seps: { double: 3, single: 2, thick: 1 },
+    organic: { main: { vine: 4, lotus: 1 }, filler: { leaves: 3, vine: 1 }, fringe: { leaves: 1 } },
   },
 };
 
 // "Gemischt" = alle Stile zusammengelegt
-function merge(key) {
+function merge(key, sub) {
   const out = {};
-  for (const s of Object.values(STYLES)) for (const [k, w] of Object.entries(s[key])) out[k] = (out[k] || 0) + w;
+  for (const s of Object.values(STYLES)) {
+    const src = sub ? s.organic?.[sub] || {} : s[key];
+    for (const [k, w] of Object.entries(src)) out[k] = (out[k] || 0) + w;
+  }
   return out;
 }
 STYLES.mixed = {
@@ -49,4 +56,13 @@ STYLES.mixed = {
   filler: merge('filler'),
   fringe: merge('fringe'),
   seps: merge('seps'),
+  organic: { main: merge(0, 'main'), filler: merge(0, 'filler'), fringe: merge(0, 'fringe') },
 };
+
+/** Motiv-Pool einer Rolle, mit organischen Formen wenn gewünscht. */
+export function pool(st, role, organic) {
+  if (!organic || !st.organic?.[role]) return st[role];
+  const out = { ...st[role] };
+  for (const [k, w] of Object.entries(st.organic[role])) out[k] = (out[k] || 0) + w;
+  return out;
+}

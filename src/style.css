@@ -124,3 +124,11 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .seed input, .len input { background: light-dark(#fff, #312f37); }
 .btn.ghost { background: light-dark(var(--accent-soft), #35305a); color: light-dark(var(--accent), #cfc8ff); }
 .paper { color: var(--ink); }
+
+/* Ornament-Schalter */
+.chip.opt { font-size: 0.85rem; padding: 7px 12px; }
+.chip.opt.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.link { border: 0; background: none; color: var(--accent); font-weight: 500; font-size: 0.85rem; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.opthint { margin: 0; font-size: 0.8rem; color: var(--muted); min-height: 1.1em; }
+:root[data-theme=dark] .link { color: #cfc8ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .link { color: #cfc8ff; } }

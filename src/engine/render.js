@@ -1,7 +1,22 @@
-// Renderer: design (aus compose) + Maße -> SVG-String in Millimetern.
+// Renderer: design (aus compose) + Maße + Ornament-Optionen -> SVG-String in Millimetern.
 
-import { MOTIFS, separatorHeight, drawSeparator } from './motifs.js';
-import { n } from './svg.js';
+import { MOTIFS, GUSSET_BOX, drawGusset, separatorHeight, drawSeparator } from './motifs.js';
+import { n, circle, line, path, dropPath } from './svg.js';
+import { stipple } from './geom.js';
+
+/** Ornament-Optionen (Reihenfolge = Reihenfolge in der Oberfläche). */
+export const OPTIONS = [
+  { key: 'weight', label: 'Strichstärken', hint: 'Konturen kräftig, Details fein' },
+  { key: 'echo', label: 'Begleitlinien', hint: 'zweite Linie oder Punktreihe um die Hauptformen' },
+  { key: 'dotwork', label: 'Dotwork', hint: 'Punktschattierung in Flächen' },
+  { key: 'organic', label: 'Organisch', hint: 'Paisley, Lotus, Ranken, Blätter' },
+  { key: 'rhythm', label: 'Rhythmus', hint: 'zwei Varianten im Wechsel' },
+  { key: 'center', label: 'Mittelstück', hint: 'großes Motiv in der Mitte, mit Anhänger' },
+  { key: 'gussets', label: 'Zwickel', hint: 'Zierelemente in den Lücken' },
+  { key: 'offset', label: 'Versatz', hint: 'Zeilen um eine halbe Kachel verschoben' },
+];
+
+const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus']);
 
 /**
  * @param {object} design         Ergebnis von compose()
@@ -9,44 +24,154 @@ import { n } from './svg.js';
  * @param {number} o.length       Bandlänge in mm (z. B. Armumfang)
  * @param {number} o.repeats      Anzahl Hauptmotive über die Länge (Dichte)
  * @param {number} o.strokeWidth  Linienstärke in mm
+ * @param {object} o.opts         Ornament-Optionen { weight, echo, dotwork, rhythm, center, gussets, offset }
  * @returns {{ svg: string, width: number, height: number }}
  */
-export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6 } = {}) {
+export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, opts = {} } = {}) {
   const L = length;
   const w = L / repeats;
   const sw = strokeWidth;
-  const ctx = { sw };
+  const thinW = Math.max(sw * 0.55, Math.min(sw, 0.3));
   const parts = [];
+  const overlays = [];
   let y = 0;
+  let minY = 0;
+  let maxY = 0;
+  let motifIdx = 0;
+  let firstMedallionX = null;
 
-  for (const row of design.rows) {
+  const makeCtx = (rowSw, size) => ({
+    sw: rowSw,
+    thinW: opts.weight ? thinW : rowSw,
+    thin: (s) => (opts.weight && s ? `<g stroke-width="${n(thinW)}">${s}</g>` : s),
+    echoGap: opts.echo && size >= 6 ? Math.max(rowSw * 2.2, size * 0.09) : 0,
+    echoStyle: 'line',
+    dotwork: !!opts.dotwork && size >= 7,
+  });
+
+  const dotsFor = (regions, ctx, seed) => {
+    if (!regions?.length) return '';
+    const r = Math.max(thinW * 0.6, 0.2);
+    const clear = ctx.sw * 0.5 + r + Math.max(0.3, r);
+    return regions
+      .map((reg, i) => stipple(reg, { seed: seed + i * 7, r, clear }).map(([x, yy]) => circle(x, yy, r)).join(''))
+      .join('');
+  };
+
+  design.rows.forEach((row, ri) => {
     if (row.type === 'sep') {
       const h = separatorHeight(row.kind, sw, w);
       parts.push(`<g transform="translate(0 ${n(y)})">${drawSeparator(row.kind, L, h, sw)}</g>`);
       y += h;
-      continue;
+      return;
     }
     const M = MOTIFS[row.motif];
     const tw = w / row.m;
     const reps = repeats * row.m;
     const h = tw * row.aspect;
-    const { body, edge } = M.draw(tw, h, row.p, ctx);
-    let tiles = '';
-    for (let i = 0; i <= reps; i++) {
-      const x = n(i * tw);
-      const content = (i < reps ? body : '') + (edge || '');
-      if (content) tiles += `<g transform="translate(${x} 0)">${content}</g>`;
+    const rowSw = opts.weight && row.role === 'main' ? sw * 1.5 : sw;
+    const size = Math.min(tw, h);
+    const ctx = makeCtx(rowSw, size);
+    if (!ECHO_MOTIFS.has(row.motif)) ctx.echoGap = 0;
+    ctx.echoStyle = row.fx?.echoStyle || 'line';
+
+    const seedBase = design.seed * 31 + ri * 101;
+    const A = M.draw(tw, h, row.p, ctx);
+    const bodyA = A.body + dotsFor(A.regions, ctx, seedBase);
+    let bodyB = bodyA;
+    if (opts.rhythm && row.role === 'main' && row.fx?.alt) {
+      let alt = row.fx.alt;
+      if (row.motif === 'paisley') alt = { ...row.p, mirror: !row.p.mirror };
+      const B = M.draw(tw, h, alt, ctx);
+      bodyB = B.body + dotsFor(B.regions, ctx, seedBase + 5000);
     }
+    let edge = A.edge;
+    if (opts.gussets && GUSSET_BOX[row.motif]) edge = drawGusset(row.fx?.gusset || 'drop', tw, h, GUSSET_BOX[row.motif], ctx);
+
+    const off = opts.offset && motifIdx % 2 === 1 ? tw / 2 : 0;
+    motifIdx++;
+
+    // Mittelstück: ersetzt 2–3 Kacheln der Hauptzeile
+    let med = null;
+    if (opts.center && row.role === 'main' && row.m === 1 && repeats >= 3) {
+      const even = repeats % 2 === 0;
+      const cx = even ? L / 2 : (Math.floor(repeats / 2) + 0.5) * w;
+      med = { cx, R: even ? w * 0.97 : w * 1.47 };
+    }
+
+    let tiles = '';
+    for (let i = -1; i <= reps; i++) {
+      const x = i * tw + off;
+      let content = '';
+      const tileVisible = x + tw > 0 && x < L - 1e-6;
+      const skipTile = med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98;
+      if (tileVisible && !skipTile) content += ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
+      const edgeVisible = x >= -1e-6 && x <= L + 1e-6;
+      const skipEdge = med && Math.abs(x - med.cx) < med.R * 0.9;
+      if (edge && edgeVisible && !skipEdge) content += edge;
+      if (content) tiles += `<g transform="translate(${n(x)} 0)">${content}</g>`;
+    }
+
     const t = row.dir === 'down' ? `translate(0 ${n(y + h)}) scale(1 -1)` : `translate(0 ${n(y)})`;
-    parts.push(`<g transform="${t}">${tiles}</g>`);
+    const sAttr = rowSw !== sw ? ` stroke-width="${n(rowSw)}"` : '';
+    parts.push(`<g transform="${t}"${sAttr}>${tiles}</g>`);
+
+    if (med) {
+      const kind = design.organic ? 'lotus' : 'fan';
+      const medW = 2 * med.R;
+      const medH = kind === 'fan' ? med.R : medW * 0.62;
+      const mctx = makeCtx(rowSw, Math.min(medW, medH) * 0.6);
+      mctx.echoStyle = row.fx?.echoStyle || 'line';
+      const D = MOTIFS[kind].draw(medW, medH, design.medallion[kind], mctx);
+      const content = D.body + dotsFor(D.regions, mctx, design.seed * 31 + 9999);
+      overlays.push(
+        `<g transform="${t}"${sAttr}><g transform="translate(${n(med.cx - med.R)} ${n(h - medH)})">${content}</g></g>`
+      );
+      if (row.dir === 'down') maxY = Math.max(maxY, y + medH);
+      else minY = Math.min(minY, y + h - medH);
+      if (firstMedallionX === null) firstMedallionX = med.cx;
+    }
     y += h;
-  }
+  });
 
   const H = y;
-  const pad = sw; // Platz für Strichstärke oben/unten
-  const vbY = -pad;
-  const vbH = H + 2 * pad;
-  const desc = `Bandmuster seed=${design.seed} stil=${design.style} verspieltheit=${design.complexity.toFixed(2)} symmetrisch=${design.symmetric} laenge=${L}mm wiederholungen=${repeats} linie=${sw}mm`;
+  maxY = Math.max(maxY, H);
+
+  // Anhänger unter dem Mittelstück (nur bei nicht gespiegelten Bändern)
+  if (opts.center && !design.symmetric && firstMedallionX !== null) {
+    const cx = firstMedallionX;
+    const u = w * 0.45;
+    const y0 = H;
+    const kind = design.medallion.pendant;
+    let s = '';
+    if (kind === 'chain') {
+      let yy = y0;
+      [0.16, 0.13, 0.1].forEach((f) => {
+        s += circle(cx, yy + u * f + u * 0.1, Math.max(u * f, sw * 0.6));
+        yy += u * (2 * f + 0.12);
+      });
+      s += path(dropPath(cx, yy, yy + u * 0.7, u * 0.18), true);
+      maxY = Math.max(maxY, yy + u * 0.7);
+    } else if (kind === 'tassel') {
+      s += line(cx, y0, cx, y0 + u * 0.35);
+      s += circle(cx, y0 + u * 0.55, u * 0.2, false);
+      s += path(dropPath(cx, y0 + u * 0.78, y0 + u * 1.7, u * 0.26), true);
+      maxY = Math.max(maxY, y0 + u * 1.7);
+    } else {
+      s += line(cx, y0, cx, y0 + u * 0.4);
+      // Spitze nach oben am Faden, rundes Ende unten
+      s += path(dropPath(cx, y0 + u * 0.4, y0 + u * 1.5, u * 0.3), true);
+      s += circle(cx, y0 + u * 1.8, Math.max(u * 0.11, sw * 0.7));
+      maxY = Math.max(maxY, y0 + u * 1.95);
+    }
+    overlays.push(s);
+  }
+
+  const pad = sw * 1.5;
+  const vbY = minY - pad;
+  const vbH = maxY - minY + 2 * pad;
+  const on = OPTIONS.filter((o) => opts[o.key]).map((o) => o.key).join(',') || 'keine';
+  const desc = `Bandmuster seed=${design.seed} stil=${design.style} verspieltheit=${design.complexity.toFixed(2)} symmetrisch=${design.symmetric} laenge=${L}mm wiederholungen=${repeats} linie=${sw}mm optionen=${on}`;
 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(L)}mm" height="${n(vbH)}mm" viewBox="0 ${n(vbY)} ${n(L)} ${n(vbH)}">` +
@@ -54,6 +179,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6 } 
     `<defs><clipPath id="band"><rect x="0" y="${n(vbY)}" width="${n(L)}" height="${n(vbH)}"/></clipPath></defs>` +
     `<g clip-path="url(#band)" fill="none" stroke="#000" stroke-width="${n(sw)}" stroke-linecap="round" stroke-linejoin="round">` +
     parts.join('') +
+    overlays.join('') +
     `</g></svg>`;
 
   return { svg, width: L, height: vbH };

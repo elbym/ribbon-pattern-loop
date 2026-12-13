@@ -6,32 +6,77 @@
 //   Für nach unten zeigende Zeilen spiegelt der Renderer die ganze Zeile.
 //
 // Schnittstelle:
-//   label:   Anzeigename (deutsch)
-//   aspect:  { main: [min,max], small: [min,max] }  Verhältnis Höhe/Kachelbreite
+//   label:    Anzeigename (deutsch)
+//   aspect:   { main: [min,max], small: [min,max] }  Verhältnis Höhe/Kachelbreite
+//   fillerM:  optional [min,max] Wiederholungsfaktor als Füllzeile
+//   organic:  true = gehört zur Option "Organisch"
 //   variant(rng, c): würfelt die Varianten-Parameter (c = Verspieltheit 0…1)
-//   draw(w, h, p, ctx): { body, edge }
-//       body: SVG der Kachel
-//       edge: optionales Element genau auf der Kachelgrenze x = 0
-//             (wird auch bei x = Bandende gezeichnet -> nahtlos beim Umwickeln)
+//   draw(w, h, p, ctx): { body, edge, regions? }
+//       body:    SVG der Kachel
+//       edge:    optionales Element genau auf der Kachelgrenze x = 0
+//       regions: Flächen für Dotwork [{ poly, holes?, grad? }] (nur wenn ctx.dotwork)
+//
+// ctx (vom Renderer):
+//   sw          Strichstärke dieser Zeile (mm)
+//   thinW       Strichstärke für Innendetails
+//   thin(svg)   wickelt Innendetails in die dünne Strichstärke (Option "Strichstärken")
+//   echoGap     Abstand der Begleitlinie (0 = Option aus) – Hauptform wird um diesen Wert eingerückt
+//   echoStyle   'line' | 'dots'
+//   dotwork     true = Regionen liefern
 
 import { n, path, circle, line, poly, g, dropPath, halfDisc, halfArc, leafPath } from './svg.js';
+import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample } from './geom.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
 
-function fanShape(cx, cy, R, p, sw) {
+/** Begleitlinie entlang einer Kontur: dünne Linie oder Punktreihe. */
+export function echoDraw(pts, ctx) {
+  if (ctx.echoStyle === 'dots') {
+    const r = Math.max(ctx.thinW * 0.9, ctx.sw * 0.5, 0.18);
+    return resample(pts, r * 3.4).map(([x, y]) => circle(x, y, r)).join('');
+  }
+  return ctx.thin(path(smoothPath(pts)));
+}
+
+function dropPts(cx, ty, by, r) {
+  const c = by - r;
+  const L = Math.max(c - ty, 0.001);
+  return join(
+    cubicPts([cx, ty], [cx + r * 0.25, ty + L * 0.45], [cx + r, c - L * 0.35], [cx + r, c]),
+    arcPts(cx, c, r, r, 0, -Math.PI, 24),
+    cubicPts([cx - r, c], [cx - r, c - L * 0.35], [cx - r * 0.25, ty + L * 0.45], [cx, ty])
+  );
+}
+
+function leafPts(bx, by, tx, ty, hw) {
+  const mx = (bx + tx) / 2;
+  const my = (by + ty) / 2;
+  const len = Math.hypot(tx - bx, ty - by) || 1;
+  const px = (-(ty - by) / len) * hw * 2;
+  const py = ((tx - bx) / len) * hw * 2;
+  return join(quadPts([bx, by], [mx + px, my + py], [tx, ty]), quadPts([tx, ty], [mx - px, my - py], [bx, by]));
+}
+
+/** Blatt mit Mittelrippe. */
+function leaf(bx, by, tx, ty, hw, filled, ctx) {
+  let s = path(leafPath(bx, by, tx, ty, hw), filled);
+  if (!filled) s += ctx.thin(line(bx, by, bx + (tx - bx) * 0.78, by + (ty - by) * 0.78));
+  return s;
+}
+
+function fanShape(cx, cy, R, p, ctx) {
+  const { sw } = ctx;
   const out = [];
   const k = p.petals;
   const r0 = R * 0.3;
   const tipR = p.tipDots ? R * 0.8 : R * 0.96;
-  const rimR = tipR;
   const rt = p.rim ? tipR * 0.92 : tipR;
   const rb = r0 * 1.12;
 
-  // Kern
   if (p.core === 'solid') out.push(path(halfDisc(cx, cy, r0 * 0.85), true));
   else if (p.core === 'rings') {
-    out.push(path(halfArc(cx, cy, r0 * 0.9)));
+    out.push(ctx.thin(path(halfArc(cx, cy, r0 * 0.9))));
     out.push(path(halfDisc(cx, cy, r0 * 0.45), true));
   } else out.push(circle(cx, cy - r0 * 0.45, Math.max(r0 * 0.28, sw), true));
 
@@ -42,19 +87,17 @@ function fanShape(cx, cy, R, p, sw) {
     const mid = (rb + rt) / 2;
     const hw = ((mid * Math.PI) / k) * 0.4;
     if (p.petalStyle === 'line') {
-      out.push(line(cx + dx * rb, cy + dy * rb, cx + dx * rt * 0.9, cy + dy * rt * 0.9));
+      out.push(ctx.thin(line(cx + dx * rb, cy + dy * rb, cx + dx * rt * 0.9, cy + dy * rt * 0.9)));
       out.push(circle(cx + dx * rt * 0.95, cy + dy * rt * 0.95, Math.max(hw * 0.35, sw * 0.8)));
     } else if (p.petalStyle === 'drop') {
       const deg = 90 - (th * 180) / Math.PI;
       const r = Math.min(hw, (rt - rb) * 0.3);
-      out.push(
-        g(path(dropPath(cx, cy - rt, cy - rb, r), p.filledPetals), `rotate(${n(deg)} ${n(cx)} ${n(cy)})`)
-      );
+      out.push(g(path(dropPath(cx, cy - rt, cy - rb, r), p.filledPetals), `rotate(${n(deg)} ${n(cx)} ${n(cy)})`));
     } else {
       out.push(path(leafPath(cx + dx * rb, cy + dy * rb, cx + dx * rt, cy + dy * rt, hw), p.filledPetals));
     }
   }
-  if (p.rim) out.push(path(halfArc(cx, cy, rimR)));
+  if (p.rim) out.push(path(halfArc(cx, cy, tipR)));
   if (p.tipDots) {
     for (let i = 0; i < k; i++) {
       const th = Math.PI - (Math.PI * (i + 0.5)) / k;
@@ -65,27 +108,30 @@ function fanShape(cx, cy, R, p, sw) {
   return out.join('');
 }
 
-function archPath(cx, by, bw, ah, shape) {
-  const L = cx - bw;
-  const Rr = cx + bw;
-  const t = by - ah;
+function archCtrl(cx, by, bw, ah, shape) {
   let c1, c2;
-  if (shape === 'onion') {
-    c1 = [bw * 1.1, ah * 0.55];
-    c2 = [bw * 0.12, ah * 0.62];
-  } else if (shape === 'round') {
-    c1 = [bw, ah * 0.55];
-    c2 = [bw * 0.55, ah];
-  } else {
-    c1 = [bw, ah * 0.62];
-    c2 = [bw * 0.3, ah * 0.82];
-  }
-  return (
-    `M${n(L)} ${n(by)}` +
-    `C${n(cx - c1[0])} ${n(by - c1[1])} ${n(cx - c2[0])} ${n(by - c2[1])} ${n(cx)} ${n(t)}` +
-    `C${n(cx + c2[0])} ${n(by - c2[1])} ${n(cx + c1[0])} ${n(by - c1[1])} ${n(Rr)} ${n(by)}`
-  );
+  if (shape === 'onion') { c1 = [bw * 1.1, ah * 0.55]; c2 = [bw * 0.12, ah * 0.62]; }
+  else if (shape === 'round') { c1 = [bw, ah * 0.55]; c2 = [bw * 0.55, ah]; }
+  else { c1 = [bw, ah * 0.62]; c2 = [bw * 0.3, ah * 0.82]; }
+  const L = [
+    [cx - bw, by], [cx - c1[0], by - c1[1]], [cx - c2[0], by - c2[1]], [cx, by - ah],
+  ];
+  const R = [
+    [cx, by - ah], [cx + c2[0], by - c2[1]], [cx + c1[0], by - c1[1]], [cx + bw, by],
+  ];
+  return [L, R];
 }
+function archPath(cx, by, bw, ah, shape) {
+  const [L, R] = archCtrl(cx, by, bw, ah, shape);
+  const f = (p) => `${n(p[0])} ${n(p[1])}`;
+  return `M${f(L[0])}C${f(L[1])} ${f(L[2])} ${f(L[3])}C${f(R[1])} ${f(R[2])} ${f(R[3])}`;
+}
+function archPts(cx, by, bw, ah, shape) {
+  const [L, R] = archCtrl(cx, by, bw, ah, shape);
+  return join(cubicPts(...L, 30), cubicPts(...R, 30));
+}
+
+const FAN_SMALL = { petals: 5, petalStyle: 'leaf', core: 'solid', rim: false, tipDots: false, filledPetals: true };
 
 // ---------------------------------------------------------------------------
 // Motive
@@ -102,35 +148,39 @@ export const MOTIFS = {
       center: rng.pick(['none', 'dot', 'drop', 'fan']),
       edgeDrop: rng.chance(0.5),
     }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
+      const { sw, echoGap: e } = ctx;
       const out = [];
       const cx = w / 2;
       const gap = p.dots ? Math.max(sw * 2.2, h * 0.12) : 0;
       const dotR = p.dots ? Math.max(sw * 0.8, h * 0.045) : 0;
-      const rx = w / 2;
-      const ry = h - gap - dotR;
+      const RX = w / 2;
+      const RY = h - gap - dotR;
+      const rx = RX - e;
+      const ry = RY - e;
       out.push(path(halfArc(cx, h, rx, ry) + (p.filled ? 'Z' : ''), p.filled));
+      if (e) out.push(echoDraw(arcPts(cx, h, RX, RY, Math.PI, 0, 60), ctx));
+      const ir = p.inner ? 0.5 : 0.75;
       if (!p.filled) {
-        if (p.inner) out.push(path(halfArc(cx, h, rx * 0.68, ry * 0.68)));
-        const ir = p.inner ? 0.5 : 0.75;
+        if (p.inner) out.push(ctx.thin(path(halfArc(cx, h, rx * 0.68, ry * 0.68))));
         if (p.center === 'dot') out.push(circle(cx, h - ry * 0.25, Math.max(rx * 0.14, sw)));
         if (p.center === 'drop') out.push(path(dropPath(cx, h - ry * ir * 0.95, h - sw, rx * ir * 0.3), true));
-        if (p.center === 'fan')
-          out.push(
-            fanShape(cx, h, Math.min(rx, ry) * ir * 0.95, {
-              petals: 5, petalStyle: 'leaf', core: 'solid', rim: false, tipDots: false, filledPetals: true,
-            }, sw)
-          );
+        if (p.center === 'fan') out.push(fanShape(cx, h, Math.min(rx, ry) * ir * 0.95, FAN_SMALL, ctx));
       }
       if (p.dots) {
         for (let i = 0; i < 5; i++) {
           const a = Math.PI * (0.18 + 0.64 * (i / 4));
-          out.push(circle(cx - Math.cos(a) * (rx * 0.98 + gap * 0.3), h - Math.sin(a) * (ry + gap), dotR));
+          out.push(circle(cx - Math.cos(a) * (RX * 0.98 + gap * 0.3), h - Math.sin(a) * (RY + gap), dotR));
         }
       }
-      let edge = '';
-      if (p.edgeDrop && !p.dots) edge = path(dropPath(0, h * 0.04, h * 0.42, w * 0.05), true);
-      return { body: out.join(''), edge };
+      const regions = [];
+      if (ctx.dotwork && !p.filled) {
+        const fi = p.inner ? 0.68 : p.center === 'none' ? 0.3 : 0.8;
+        const outer = arcPts(cx, h, rx, ry, Math.PI, 0);
+        regions.push({ poly: join(outer, arcPts(cx, h, rx * fi, ry * fi, 0, Math.PI)), grad: outer });
+      }
+      const edge = p.edgeDrop && !p.dots ? path(dropPath(0, h * 0.04, h * 0.42, w * 0.05), true) : '';
+      return { body: out.join(''), edge, regions };
     },
   },
 
@@ -146,45 +196,50 @@ export const MOTIFS = {
       filledInner: rng.chance(0.3),
       edgeDot: rng.chance(0.6),
     }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
+      const { sw, echoGap: e } = ctx;
       const out = [];
       const cx = w / 2;
       const f = p.finial ? h * 0.13 : 0;
-      const ah = h - f;
-      const bw = (w / 2) * (p.shape === 'onion' ? 0.9 : 0.98);
+      const AH = h - f;
+      const BW = (w / 2) * (p.shape === 'onion' ? 0.9 : 0.98);
+      const ah = AH - e;
+      const bw = BW - e;
       out.push(path(archPath(cx, h, bw, ah, p.shape)));
+      if (e) out.push(echoDraw(archPts(cx, h, BW, AH, p.shape), ctx));
       let lastBw = bw;
       let lastAh = ah;
+      let firstInner = null;
       for (let k = 1; k <= p.nest; k++) {
         const s = 1 - (k * 0.62) / p.nest;
         lastBw = bw * s;
         lastAh = ah * Math.pow(s, 0.8);
+        if (k === 1) firstInner = [lastBw, lastAh];
         const isLast = k === p.nest;
         const d = archPath(cx, h, lastBw, lastAh, p.shape);
-        out.push(path(isLast && p.filledInner ? d + 'Z' : d, isLast && p.filledInner));
+        out.push(isLast && p.filledInner ? path(d + 'Z', true) : ctx.thin(path(d)));
       }
       if (!p.filledInner) {
         if (p.center === 'drop') out.push(path(dropPath(cx, h - lastAh * 0.75, h - sw * 1.5, lastBw * 0.4), true));
-        else if (p.center === 'fan')
-          out.push(fanShape(cx, h, Math.min(lastBw, lastAh) * 0.8, {
-            petals: 5, petalStyle: 'leaf', core: 'solid', rim: false, tipDots: false, filledPetals: true,
-          }, sw));
+        else if (p.center === 'fan') out.push(fanShape(cx, h, Math.min(lastBw, lastAh) * 0.8, FAN_SMALL, ctx));
         else out.push(circle(cx, h - lastAh * 0.35, Math.max(lastBw * 0.22, sw)));
       }
-      if (p.finial) {
-        out.push(path(dropPath(cx, 0, f * 0.95, f * 0.32), true));
+      if (p.finial) out.push(path(dropPath(cx, 0, f * 0.95, f * 0.32), true));
+      const regions = [];
+      if (ctx.dotwork && firstInner) {
+        const outer = archPts(cx, h, bw, ah, p.shape);
+        regions.push({ poly: join(outer, archPts(cx, h, ...firstInner, p.shape).reverse()), grad: outer });
       }
-      let edge = '';
-      if (p.edgeDot) edge = circle(0, h - ah * 0.72, Math.max(w * 0.035, sw * 0.8));
-      return { body: out.join(''), edge };
+      const edge = p.edgeDot ? circle(0, h - AH * 0.72, Math.max(w * 0.035, sw * 0.8)) : '';
+      return { body: out.join(''), edge, regions };
     },
   },
 
   // Fächer / Halb-Mandala
   fan: {
     label: 'Fächer',
-    fillerM: [2, 3],
     aspect: { main: [0.5, 0.55], small: [0.48, 0.52] },
+    fillerM: [2, 3],
     variant: (rng, c) => ({
       petals: rng.pick([5, 7, 7, 9, 11]),
       petalStyle: rng.pick(['leaf', 'leaf', 'drop', 'line']),
@@ -194,9 +249,10 @@ export const MOTIFS = {
       filledPetals: rng.chance(0.35),
       edgeDrop: rng.chance(0.5),
     }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
       const R = Math.min(w / 2, h) * 0.97;
-      const body = fanShape(w / 2, h, R, p, sw);
+      let body = fanShape(w / 2, h, R - ctx.echoGap, p, ctx);
+      if (ctx.echoGap) body += echoDraw(arcPts(w / 2, h, R, R, Math.PI, 0, 60), ctx);
       const edge = p.edgeDrop ? path(dropPath(0, h * 0.1, h * 0.5, w * 0.05), true) : '';
       return { body, edge };
     },
@@ -214,22 +270,31 @@ export const MOTIFS = {
       alt: rng.chance(0.45),
       size: rng.range(0.6, 0.85),
     }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
+      const { sw, echoGap: e } = ctx;
       const cx = w / 2;
-      const r = Math.min(w * 0.22 * p.size, h * 0.25);
+      const R = Math.min(w * 0.22 * p.size, h * 0.25);
       const stem = p.pointIn ? h * 0.15 : 0;
       const by = h - stem;
-      const ty = p.pointIn ? 0 : h * 0.04;
-      let body = path(dropPath(cx, ty, by, r), p.filled);
-      if (!p.filled && p.innerDot) body += circle(cx, by - r, Math.max(r * 0.38, sw * 0.8));
-      let edge = p.alt ? path(dropPath(0, by * 0.4, by, r * 0.5), true) : '';
+      const TY = p.pointIn ? 0 : h * 0.04;
+      const ty = TY + e * 1.6;
+      const r = Math.max(R - e, R * 0.4);
+      const bIn = by - e * 0.6;
+      let body = path(dropPath(cx, ty, bIn, r), p.filled);
+      if (e) body += echoDraw(dropPts(cx, TY, by, R), ctx);
+      if (!p.filled && p.innerDot && !ctx.dotwork) body += circle(cx, bIn - r, Math.max(r * 0.38, sw * 0.8));
+      let edge = p.alt ? path(dropPath(0, by * 0.4, by, R * 0.5), true) : '';
+      const regions = [];
+      if (ctx.dotwork && !p.filled) {
+        const pts = dropPts(cx, ty, bIn, r);
+        regions.push({ poly: p.pointIn ? mapPts(pts, (x, y) => [x, by - y]) : pts });
+      }
       if (p.pointIn) {
-        // Spitze zur Grundlinie (Anhänger): innerhalb [0, by] spiegeln + Stiel zur Linie
         const m = `matrix(1 0 0 -1 0 ${n(by)})`;
         body = g(body, m) + line(cx, by, cx, h);
         edge = edge ? g(edge, m) : '';
       }
-      return { body, edge };
+      return { body, edge, regions };
     },
   },
 
@@ -282,14 +347,15 @@ export const MOTIFS = {
     label: 'Zacken',
     aspect: { main: [0.7, 1.1], small: [0.5, 0.9] },
     variant: (rng) => ({ kind: rng.pick(['fill', 'outline', 'chevron', 'dot', 'fill']) }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
       const pts = [[0, h], [w / 2, 0], [w, h]];
       if (p.kind === 'fill') return { body: poly(pts, true, true), edge: '' };
       if (p.kind === 'chevron')
-        return { body: poly(pts) + poly([[w * 0.22, h], [w / 2, h * 0.45], [w * 0.78, h]]), edge: '' };
+        return { body: poly(pts) + ctx.thin(poly([[w * 0.22, h], [w / 2, h * 0.45], [w * 0.78, h]])), edge: '' };
       let body = poly(pts, true);
-      if (p.kind === 'dot') body += circle(w / 2, h * 0.66, Math.max(w * 0.09, sw));
-      return { body, edge: '' };
+      if (p.kind === 'dot') body += circle(w / 2, h * 0.66, Math.max(w * 0.09, ctx.sw));
+      const regions = ctx.dotwork && p.kind === 'outline' ? [{ poly: pts, grad: [[0, h], [w / 2, 0], [w, h]] }] : [];
+      return { body, edge: '', regions };
     },
   },
 
@@ -299,17 +365,17 @@ export const MOTIFS = {
     aspect: { main: [0.5, 0.65], small: [0.8, 1.0] },
     fillerM: [1, 2],
     variant: (rng) => ({ dots: rng.chance(0.8), sideDots: rng.chance(0.6) }),
-    draw(w, h, p, { sw }) {
-      let body = line(0, 0, w, h) + line(0, h, w, 0);
+    draw(w, h, p, ctx) {
+      let body = ctx.thin(line(0, 0, w, h) + line(0, h, w, 0));
       let edge = '';
-      const r = Math.max(Math.min(w, h) * 0.07, sw * 0.8);
+      const r = Math.max(Math.min(w, h) * 0.07, ctx.sw * 0.8);
       if (p.dots) edge = circle(0, h / 2, r);
       if (p.sideDots) body += circle(w / 2, h * 0.18, r * 0.7) + circle(w / 2, h * 0.82, r * 0.7);
       return { body, edge };
     },
   },
 
-  // Spirale / Ranke
+  // Vitruvianische Welle
   spiral: {
     label: 'Welle',
     aspect: { main: [0.75, 0.9], small: [0.75, 0.9] },
@@ -320,15 +386,13 @@ export const MOTIFS = {
       const cy = h * 0.5;
       const T = Math.PI * 2 * p.turns;
       const pts = [];
-      const steps = 70;
-      for (let i = 0; i <= steps; i++) {
-        const th = (T * i) / steps;
+      for (let i = 0; i <= 70; i++) {
+        const th = (T * i) / 70;
         const r = R * (1 - (0.85 * th) / T);
-        const a = -Math.PI / 2 + th; // oben beginnen, im Uhrzeigersinn einrollen
+        const a = -Math.PI / 2 + th;
         pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
       }
       const [sx, sy] = pts[0];
-      // Welle steigt von der Grundlinie zum Kamm und rollt nach vorn ein (Vitruvianische Welle)
       let d = `M0 ${n(h)}C${n(w * 0.22)} ${n(h)} ${n(sx - R * 1.3)} ${n(sy)} ${n(sx)} ${n(sy)}`;
       d += pts.slice(1).map(([x, y]) => `L${n(x)} ${n(y)}`).join('');
       let body = path(d);
@@ -360,7 +424,7 @@ export const MOTIFS = {
     label: 'Stufen',
     aspect: { main: [0.7, 1.0], small: [0.5, 0.7] },
     variant: (rng) => ({ n: rng.int(3, 4), filled: rng.chance(0.45), inner: rng.chance(0.55) }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
       const k = p.n;
       const sx = w / (2 * k + 1);
       const sy = h / k;
@@ -370,17 +434,14 @@ export const MOTIFS = {
         left.push([(i + 1) * sx, h - (i + 1) * sy]);
       }
       const right = left.slice().reverse().map(([x, y]) => [w - x, y]);
-      let body = poly([...left, ...right], !p.filled ? false : true, p.filled);
-      if (p.inner && !p.filled) {
-        const s = 0.5;
-        const pts = [...left, ...right].map(([x, y]) => [w / 2 + (x - w / 2) * s, h - (h - y) * s]);
-        body += poly(pts, true, true);
-      } else if (p.inner && p.filled) {
-        body += '';
-      } else {
-        body += circle(w / 2, h - sy * 0.5, Math.max(sx * 0.25, sw));
-      }
-      return { body, edge: '' };
+      const outline = [...left, ...right];
+      let body = poly(outline, p.filled, p.filled);
+      const innerPts = outline.map(([x, y]) => [w / 2 + (x - w / 2) * 0.5, h - (h - y) * 0.5]);
+      if (p.inner && !p.filled) body += poly(innerPts, true, true);
+      else if (!p.inner && !p.filled) body += circle(w / 2, h - sy * 0.5, Math.max(sx * 0.25, ctx.sw));
+      const regions = [];
+      if (ctx.dotwork && !p.filled) regions.push({ poly: outline, holes: p.inner ? [innerPts] : [], grad: outline.slice(1, -1) });
+      return { body, edge: '', regions };
     },
   },
 
@@ -389,17 +450,21 @@ export const MOTIFS = {
     label: 'Strahlen',
     aspect: { main: [0.5, 0.55], small: [0.48, 0.52] },
     variant: (rng, c) => ({ rays: rng.pick([7, 9, 11, 13]), arcs: rng.int(1, 1 + Math.round(c * 2)), alt: rng.chance(0.5) }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
       const cx = w / 2;
-      const R = Math.min(w / 2, h) * 0.97;
+      const R0 = Math.min(w / 2, h) * 0.97;
+      const R = R0 - ctx.echoGap;
       const r0 = R * 0.3;
       const out = [path(halfDisc(cx, h, r0 * 0.8), true)];
+      const rays = [];
       for (let i = 0; i <= p.rays; i++) {
         const th = Math.PI - (Math.PI * i) / p.rays;
         const rr = p.alt && i % 2 ? R * 0.72 : R * 0.96;
-        out.push(line(cx + Math.cos(th) * r0, h - Math.sin(th) * r0, cx + Math.cos(th) * rr, h - Math.sin(th) * rr));
+        rays.push(line(cx + Math.cos(th) * r0, h - Math.sin(th) * r0, cx + Math.cos(th) * rr, h - Math.sin(th) * rr));
       }
+      out.push(ctx.thin(rays.join('')));
       for (let a = 0; a < p.arcs; a++) out.push(path(halfArc(cx, h, R * (0.98 - a * 0.22))));
+      if (ctx.echoGap) out.push(echoDraw(arcPts(cx, h, R0, R0, Math.PI, 0, 60), ctx));
       return { body: out.join(''), edge: '' };
     },
   },
@@ -409,15 +474,216 @@ export const MOTIFS = {
     label: 'Rauten',
     aspect: { main: [0.8, 1.1], small: [0.7, 1.0] },
     variant: (rng) => ({ filled: rng.chance(0.5), inner: rng.chance(0.5), edgeDot: rng.chance(0.6) }),
-    draw(w, h, p, { sw }) {
+    draw(w, h, p, ctx) {
       const D = (s) => [[w / 2, h / 2 - (h / 2) * s], [w / 2 + w * 0.42 * s, h / 2], [w / 2, h / 2 + (h / 2) * s], [w / 2 - w * 0.42 * s, h / 2]];
-      let body = poly(D(1), true, p.filled);
-      if (!p.filled) body += p.inner ? poly(D(0.45), true, true) : circle(w / 2, h / 2, Math.max(w * 0.07, sw));
-      const edge = p.edgeDot ? circle(0, h / 2, Math.max(w * 0.05, sw * 0.8)) : '';
-      return { body, edge };
+      const s = ctx.echoGap ? 1 - ctx.echoGap / (h / 2) : 1;
+      let body = poly(D(s), true, p.filled);
+      if (ctx.echoGap) { const e = D(1); body += echoDraw([...e, e[0]], ctx); }
+      if (!p.filled) body += p.inner ? poly(D(0.45 * s), true, true) : circle(w / 2, h / 2, Math.max(w * 0.07, ctx.sw));
+      const regions = [];
+      if (ctx.dotwork && !p.filled) {
+        const hole = p.inner ? D(0.45 * s) : D(0.16);
+        regions.push({ poly: D(s), holes: [hole] });
+      }
+      const edge = p.edgeDot ? circle(0, h / 2, Math.max(w * 0.05, ctx.sw * 0.8)) : '';
+      return { body, edge, regions };
+    },
+  },
+
+  // ---- Organische Formen (Option "Organisch") -------------------------------
+
+  // Paisley (Boteh)
+  paisley: {
+    label: 'Paisley',
+    organic: true,
+    aspect: { main: [0.95, 1.15], small: [0.9, 1.0] },
+    variant: (rng, c) => ({
+      mirror: rng.chance(0.5),
+      inner: rng.pick(['nest', 'nest', 'drop']),
+      nest2: c > 0.5 && rng.chance(0.5),
+      filledCore: rng.chance(0.4),
+    }),
+    draw(w, h, p, ctx) {
+      const C = [0.46, 0.62];
+      const unit = join(
+        cubicPts([0.78, 0.03], [0.97, 0.24], [0.9, 0.45], [0.8, 0.62]),
+        arcPts(0.46, 0.62, 0.34, 0.32, 0, -Math.PI, 30),
+        cubicPts([0.12, 0.62], [0.12, 0.34], [0.42, 0.3], [0.56, 0.2]),
+        cubicPts([0.56, 0.2], [0.67, 0.13], [0.72, 0.08], [0.78, 0.03])
+      );
+      const toTile = (pts, s = 1) =>
+        mapPts(pts, (x, y) => {
+          const ux = C[0] + (x - C[0]) * s;
+          const uy = C[1] + (y - C[1]) * s;
+          return [(p.mirror ? 1 - ux : ux) * w, uy * h];
+        });
+      const sMain = ctx.echoGap ? 1 - ctx.echoGap / (Math.min(w, h) * 0.4) : 1;
+      const main = toTile(unit, sMain);
+      const out = [path(smoothPath(main, true))];
+      if (ctx.echoGap) out.push(echoDraw([...toTile(unit), toTile(unit)[0]], ctx));
+      const nest = toTile(unit, sMain * 0.6);
+      const cX = (p.mirror ? 1 - C[0] : C[0]) * w;
+      const cY = C[1] * h + h * 0.05;
+      if (p.inner === 'nest') {
+        out.push(ctx.thin(path(smoothPath(nest, true))));
+        if (p.nest2) out.push(ctx.thin(path(smoothPath(toTile(unit, sMain * 0.32), true))));
+        out.push(circle(cX, cY, Math.max(Math.min(w, h) * 0.06, ctx.sw), true));
+      } else {
+        out.push(path(dropPath(cX, cY - h * 0.22, cY + h * 0.1, Math.min(w, h) * 0.08), p.filledCore));
+      }
+      const regions = [];
+      if (ctx.dotwork) regions.push({ poly: main, holes: [toTile(unit, sMain * (p.inner === 'nest' ? 0.6 : 0.5))], grad: main });
+      return { body: out.join(''), edge: '', regions };
+    },
+  },
+
+  // Lotus
+  lotus: {
+    label: 'Lotus',
+    organic: true,
+    aspect: { main: [0.75, 0.95], small: [0.7, 0.85] },
+    variant: (rng) => ({
+      filledOuter: rng.chance(0.45),
+      veins: rng.chance(0.7),
+      bowl: rng.chance(0.7),
+      dots: rng.chance(0.5),
+    }),
+    draw(w, h, p, ctx) {
+      const s = ctx.echoGap ? 0.84 : 1;
+      const bx = w / 2;
+      const by = h * 0.97;
+      const S = (x, y) => [bx + (x - bx) * s, by + (y - by) * s];
+      const Lc = by - h * 0.03;
+      const Ls = Math.min(Lc * 0.78, w * 0.85);
+      const Lo = Math.min(Lc * 0.55, w * 0.5);
+      const petals = [
+        { a: 150, L: Lo, filled: p.filledOuter },
+        { a: 30, L: Lo, filled: p.filledOuter },
+        { a: 120, L: Ls },
+        { a: 60, L: Ls },
+        { a: 90, L: Lc, center: true },
+      ];
+      const out = [];
+      const regions = [];
+      for (const pt of petals) {
+        const rad = (pt.a * Math.PI) / 180;
+        const [x0, y0] = S(bx, by);
+        const [x1, y1] = S(bx + Math.cos(rad) * pt.L, by - Math.sin(rad) * pt.L);
+        const hw = pt.L * s * 0.15;
+        out.push(path(leafPath(x0, y0, x1, y1, hw), !!pt.filled));
+        if (!pt.filled && p.veins && !(ctx.dotwork && pt.center))
+          out.push(ctx.thin(line(x0 + (x1 - x0) * 0.18, y0 + (y1 - y0) * 0.18, x0 + (x1 - x0) * 0.72, y0 + (y1 - y0) * 0.72)));
+        if (ctx.dotwork && !pt.filled && pt.L !== Lo) regions.push({ poly: leafPts(x0, y0, x1, y1, hw) });
+      }
+      if (p.bowl) {
+        const [ax, ay] = S(bx - w * 0.3, by - h * 0.07);
+        const [cx2, cy2] = S(bx, by + h * 0.03);
+        const [ex, ey] = S(bx + w * 0.3, by - h * 0.07);
+        out.push(path(`M${n(ax)} ${n(ay)}Q${n(cx2)} ${n(cy2)} ${n(ex)} ${n(ey)}`));
+      }
+      if (p.dots) {
+        for (const a of [105, 75, 135, 45]) {
+          const rad = (a * Math.PI) / 180;
+          const rr = (a === 105 || a === 75 ? Lc * 0.86 : Ls * 0.8);
+          const [x, y] = S(bx + Math.cos(rad) * rr, by - Math.sin(rad) * rr);
+          out.push(circle(x, y, Math.max(Math.min(w, h) * 0.025, ctx.sw * 0.7)));
+        }
+      }
+      if (ctx.echoGap) out.push(echoDraw(arcPts(bx, h, w * 0.49, h * 0.99, Math.PI, 0, 60), ctx));
+      return { body: out.join(''), edge: '', regions };
+    },
+  },
+
+  // Ranke mit Blättern (läuft durchgehend über alle Kacheln)
+  vine: {
+    label: 'Ranke',
+    organic: true,
+    aspect: { main: [0.55, 0.7], small: [0.5, 0.65] },
+    variant: (rng) => ({ filledLeaves: rng.chance(0.45), curls: rng.chance(0.7), berries: rng.chance(0.5) }),
+    draw(w, h, p, ctx) {
+      const A = h * 0.2;
+      const Y = (x) => h / 2 + A * Math.sin((2 * Math.PI * x) / w);
+      const stem = [];
+      for (let i = 0; i <= 40; i++) stem.push([(w * i) / 40, Y((w * i) / 40)]);
+      const out = [path(smoothPath(stem))];
+      const hw = Math.min(w, h) * 0.09;
+      out.push(leaf(w * 0.25, Y(w * 0.25), w * 0.44, h * 0.95, hw, p.filledLeaves, ctx));
+      out.push(leaf(w * 0.75, Y(w * 0.75), w * 0.94, h * 0.05, hw, p.filledLeaves, ctx));
+      const curl = (x0, cx, cy, R, dir) => {
+        const pts = [[x0, Y(x0)]];
+        const T = Math.PI * 2.2;
+        for (let i = 0; i <= 30; i++) {
+          const th = (T * i) / 30;
+          const r = R * (1 - (0.75 * th) / T);
+          const a = (dir > 0 ? Math.PI : 0) + dir * th;
+          pts.push([cx + r * Math.cos(a), cy - dir * r * Math.sin(a)]);
+        }
+        return ctx.thin(path(smoothPath(pts)));
+      };
+      const R = Math.min(w, h) * 0.11;
+      if (p.curls) {
+        out.push(curl(w * 0.5, w * 0.64, h * 0.74, R, 1));
+        out.push(curl(0, w * 0.14, h * 0.26, R, -1));
+      }
+      if (p.berries) {
+        const r = Math.max(Math.min(w, h) * 0.035, ctx.sw * 0.8);
+        out.push(circle(w * 0.4, h * 0.22, r) + circle(w * 0.47, h * 0.3, r * 0.8));
+        out.push(circle(w * 0.1, h * 0.78, r) + circle(w * 0.03, h * 0.7, r * 0.8));
+      }
+      return { body: out.join(''), edge: '' };
+    },
+  },
+
+  // Blätterreihe (Lorbeer)
+  leaves: {
+    label: 'Blätter',
+    organic: true,
+    aspect: { main: [0.55, 0.7], small: [0.45, 0.6] },
+    fillerM: [2, 3],
+    variant: (rng) => ({ filled: rng.chance(0.5), stem: rng.chance(0.7) }),
+    draw(w, h, p, ctx) {
+      const out = [];
+      if (p.stem) out.push(ctx.thin(line(0, h / 2, w, h / 2)));
+      const L = Math.hypot(w * 0.55, h * 0.44);
+      out.push(leaf(w * 0.15, h / 2, w * 0.7, h * 0.06, L * 0.17, p.filled, ctx));
+      out.push(leaf(w * 0.55, h / 2, w * 1.0, h * 0.94, L * 0.17, p.filled, ctx));
+      return { body: out.join(''), edge: '' };
     },
   },
 };
+
+// ---------------------------------------------------------------------------
+// Zwickel: Zierelemente in den Lücken zwischen zwei Hauptmotiven (Option "Zwickel").
+// Box relativ zur Kachel: t/b = oben/unten (Anteil von h), hw = halbe Breite (Anteil von w).
+
+export const GUSSET_BOX = {
+  scallop: { t: 0.03, b: 0.45, hw: 0.06 },
+  arch: { t: 0.1, b: 0.6, hw: 0.07 },
+  fan: { t: 0.04, b: 0.5, hw: 0.06 },
+  sunburst: { t: 0.04, b: 0.5, hw: 0.06 },
+  lotus: { t: 0.06, b: 0.5, hw: 0.05 },
+  drops: { t: 0.12, b: 0.92, hw: 0.1 },
+};
+
+export function drawGusset(kind, w, h, box, ctx) {
+  const t = box.t * h;
+  const b = box.b * h;
+  const hw = box.hw * w;
+  const H = b - t;
+  const minR = Math.max(ctx.sw * 0.6, 0.18);
+  if (kind === 'dots') {
+    return [0.12, 0.45, 0.8].map((f, i) => circle(0, b - H * f, Math.max(hw * [0.55, 0.42, 0.3][i], minR))).join('');
+  }
+  if (kind === 'sprig') {
+    return (
+      ctx.thin(line(0, b, 0, t + H * 0.4)) +
+      path(leafPath(0, t + H * 0.45, 0, t, hw * 0.5), true) +
+      path(leafPath(0, t + H * 0.72, -hw, t + H * 0.38, hw * 0.32), true) +
+      path(leafPath(0, t + H * 0.72, hw, t + H * 0.38, hw * 0.32), true)
+    );
+  }
+  return path(dropPath(0, t, b - H * 0.18, Math.min(hw, H * 0.28)), true) + circle(0, b - H * 0.05, Math.max(hw * 0.3, minR));
+}
 
 // ---------------------------------------------------------------------------
 // Trennlinien (laufen über die ganze Bandlänge, keine Kacheln)

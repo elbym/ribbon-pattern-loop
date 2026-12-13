@@ -20,10 +20,11 @@ npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rs
 src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   rng.js           Zufall mit Seed (mulberry32). Nie Math.random() in der Engine!
   svg.js           SVG-Helfer (Pfade, Tropfen, Blatt, Halbkreis)
+  geom.js          Konturen als Punktlisten, Abtasten, Abstände, Dotwork-Streuung (stipple)
   motifs.js        Grundformen (eine Kachel je Motiv) + Trennlinien
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
-  render.js        Aufbau + Maße -> SVG-String
+  render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
 src/main.js        Oberfläche, Regler, Export
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
@@ -40,10 +41,33 @@ scripts/render.js  Beispielbilder für visuelle Kontrolle
 - Die Reihenfolge der `rng`-Aufrufe in `compose()` bestimmt das Ergebnis. Änderungen dort verändern alle
   bisherigen Seed-Nummern; das ist okay, aber bewusst entscheiden.
 
+### Ornament-Optionen (Schalter „Ornament“ in der Oberfläche)
+Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in `OPTIONS` (render.js).
+
+| Option | Wirkung | Wo |
+|---|---|---|
+| Strichstärken (`weight`) | Hauptzeilen 1,5 × Linie, Innendetails dünn (`ctx.thin()`) | render.js, Motive |
+| Begleitlinien (`echo`) | Hauptform um `ctx.echoGap` eingerückt, außen Linie oder Punktreihe (`echoDraw`) | Motive in `ECHO_MOTIFS` |
+| Dotwork (`dotwork`) | Motive liefern `regions`, render.js streut Punkte (`stipple`) | geom.js |
+| Organisch (`organic`) | Paisley, Lotus, Ranke, Blätter kommen in die Motiv-Pools (`styles.js` → `organic`) | compose.js |
+| Rhythmus (`rhythm`) | Hauptzeile wechselt zwischen `p` und `fx.alt` (Paisley: gespiegelt) | render.js |
+| Mittelstück (`center`) | Fächer bzw. Lotus ersetzt 2–3 Mittelkacheln, darunter ein Anhänger | render.js |
+| Zwickel (`gussets`) | Zierelement in der Lücke zwischen Hauptmotiven (`GUSSET_BOX`, `drawGusset`) | motifs.js |
+| Versatz (`offset`) | jede zweite Motivzeile um eine halbe Kachel verschoben | render.js |
+
+- Alle Zufallswerte für Optionen kommen aus einem **eigenen Strom** (`fx` in compose.js) und werden immer
+  gewürfelt. Schalter ändern daher nicht das übrige Muster. Ausnahme: „Organisch“ ändert die Motivauswahl.
+- Begleitlinien/Dotwork werden unter ca. 6–7 mm Kachelgröße automatisch weggelassen (zu fein fürs Tattoo).
+- Rhythmus bei ungerader Dichte: an der Naht stehen zwei gleiche Varianten nebeneinander. Bei Armbändern
+  gerade Dichte empfehlen.
+- Mittelstück und Anhänger vergrößern die Bandhöhe (viewBox wird über minY/maxY berechnet).
+
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.
-2. In `styles.js` bei passenden Stilen gewichten.
-3. `npm run render` und die PNGs in `out/` ansehen.
+   Für Begleitlinien `ctx.echoGap` beachten und in `ECHO_MOTIFS` aufnehmen, für Dotwork `regions` liefern,
+   Innendetails mit `ctx.thin()` umschließen, für Zwickel einen Eintrag in `GUSSET_BOX`.
+2. In `styles.js` bei passenden Stilen gewichten (organische Formen unter `organic`).
+3. `npm run render -- mehndi 4 1 all` und die PNGs in `out/` ansehen (4. Argument: Optionen, kommagetrennt oder `all`).
 
 ## Tattoo-Anforderungen (nicht verletzen)
 - Nur Schwarz (`#000`), keine Grautöne, keine Verläufe, kein weißer Strich auf Schwarz.
@@ -52,8 +76,8 @@ scripts/render.js  Beispielbilder für visuelle Kontrolle
 - Export enthält in `<desc>` alle Parameter (Seed, Stil, …), damit ein Muster reproduzierbar ist.
 
 ## Bedienkonzept
-Bewusst **wenige Regler**: Stil, Neu würfeln (+ Zurück, Seed-Nr.), Dichte, Verspieltheit, Linienstärke,
-Spiegeln, Länge in mm.
+Bewusst **wenige Regler**: Stil, Ornament-Schalter, Neu würfeln (+ Zurück, Seed-Nr.), Dichte, Verspieltheit,
+Linienstärke, Spiegeln, Länge in mm. Standard-Optionen: Strichstärken, Begleitlinien, Organisch, Zwickel.
 
 **Weitere Steuerparameter dürfen später gerne als zusätzliche Slider aufgenommen werden.** Dafür am besten
 einen einklappbaren Bereich „Feineinstellungen“ anlegen, damit die Grundansicht schlicht bleibt.
@@ -63,7 +87,9 @@ Kandidaten (intern teils schon als Zufallswerte vorhanden):
 - Füllanteil schwarz/Kontur (Bias statt Zufall pro Zeile)
 - Anzahl Blütenblätter / Strahlen im Fächer
 - Verschachtelungstiefe der Mehndi-Bögen
-- Abstand/Größe der Zierpunkte
+- Abstand/Größe der Zierpunkte, Dotwork-Dichte
+- Abstand der Begleitlinie, Art erzwingen (Linie / Punkte)
+- Größe des Mittelstücks, Art des Anhängers
 - Trennlinien-Art erzwingen (Linie / Doppellinie / Balken)
 - feste Bandhöhe in mm (heute ergibt sich die Höhe aus Länge und Dichte)
 - einzelne Zeilen sperren und nur den Rest neu würfeln

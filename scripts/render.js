@@ -5,14 +5,18 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { generate, describe } from '../src/engine/index.js';
 
-const [style = 'mixed', count = '6', start = '1'] = process.argv.slice(2);
+// Optional 4. Argument: Optionen, kommagetrennt, z. B. weight,echo,organic  (oder "all")
+const [style = 'mixed', count = '6', start = '1', optArg = ''] = process.argv.slice(2);
+const ALL = ['weight', 'echo', 'dotwork', 'organic', 'rhythm', 'center', 'gussets', 'offset'];
+const keys = optArg === 'all' ? ALL : optArg.split(',').filter(Boolean);
+const opts = Object.fromEntries(keys.map((k) => [k, true]));
 mkdirSync('out', { recursive: true });
 
 for (let i = 0; i < +count; i++) {
   const seed = +start + i;
   for (const [cx, sym] of [[0.3, false], [0.8, false], [0.6, true]]) {
     const { svg, design, height } = generate({
-      seed, style, complexity: cx, symmetric: sym, length: 200, repeats: 7, strokeWidth: 0.5,
+      seed, style, complexity: cx, symmetric: sym, length: 200, repeats: 8, strokeWidth: 0.5, opts,
     });
     const name = `out/${style}-${seed}-c${cx}${sym ? '-sym' : ''}`;
     writeFileSync(`${name}.svg`, svg);

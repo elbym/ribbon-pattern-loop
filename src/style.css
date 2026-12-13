@@ -132,3 +132,27 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .opthint { margin: 0; font-size: 0.8rem; color: var(--muted); min-height: 1.1em; }
 :root[data-theme=dark] .link { color: #cfc8ff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .link { color: #cfc8ff; } }
+
+/* Formen + Editor */
+.chip.form.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip.form.mod::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 7px; vertical-align: middle; }
+.chip.form.absent:not(.on) { opacity: 0.55; }
+.editor { display: grid; gap: 10px; }
+.editor[hidden] { display: none; }
+#edSvg {
+  width: 100%; max-width: 340px; aspect-ratio: 1; justify-self: center; display: block;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#edSvg .ed-shape path { fill: none; stroke: #000; stroke-width: 1.1; stroke-linejoin: round; }
+#edSvg .ed-thin path { fill: none; stroke: #000; stroke-width: 0.5; opacity: 0.45; }
+#edSvg .ed-guide line { stroke: var(--accent); stroke-width: 0.45; stroke-dasharray: 1.4 1; }
+#edSvg .h { cursor: grab; }
+#edSvg .h .hit { fill: transparent; }
+#edSvg .h circle:not(.hit), #edSvg .h rect { fill: #fff; stroke: var(--accent); stroke-width: 0.9; }
+#edSvg .h.anchor rect { fill: var(--accent); }
+#edSvg .h.act circle:not(.hit), #edSvg .h.act rect { fill: var(--accent); }
+#edSvg .h text { font: 600 3.4px system-ui, sans-serif; fill: var(--accent); text-anchor: middle; pointer-events: none; }
+.edrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.edrow .btn { flex: 1 1 140px; min-height: 44px; }
+.chip.form.on.mod::after { background: #fff; }

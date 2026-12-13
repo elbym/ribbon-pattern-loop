@@ -23,8 +23,9 @@
 //   echoGap     Abstand der Begleitlinie (0 = Option aus) – Hauptform wird um diesen Wert eingerückt
 //   echoStyle   'line' | 'dots'
 //   dotwork     true = Regionen liefern
+//   shapes      eigene Formen aus dem Form-Editor { arch, paisley, drop, leaf } (jeweils optional)
 
-import { n, path, circle, line, poly, g, dropPath, halfDisc, halfArc, leafPath } from './svg.js';
+import { n, path, circle, line, poly, g, dropPath, dropCtrl, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
 import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample } from './geom.js';
 
 // ---------------------------------------------------------------------------
@@ -39,17 +40,21 @@ export function echoDraw(pts, ctx) {
   return ctx.thin(path(smoothPath(pts)));
 }
 
-function dropPts(cx, ty, by, r) {
-  const c = by - r;
-  const L = Math.max(c - ty, 0.001);
+function dropPts(cx, ty, by, r, shape) {
+  const { c, c1, c2 } = dropCtrl(cx, ty, by, r, shape);
+  const mx = (p) => [2 * cx - p[0], p[1]];
   return join(
-    cubicPts([cx, ty], [cx + r * 0.25, ty + L * 0.45], [cx + r, c - L * 0.35], [cx + r, c]),
+    cubicPts([cx, ty], c1, c2, [cx + r, c]),
     arcPts(cx, c, r, r, 0, -Math.PI, 24),
-    cubicPts([cx - r, c], [cx - r, c - L * 0.35], [cx - r * 0.25, ty + L * 0.45], [cx, ty])
+    cubicPts([cx - r, c], mx(c2), mx(c1), [cx, ty])
   );
 }
 
-function leafPts(bx, by, tx, ty, hw) {
+function leafPts(bx, by, tx, ty, hw, shape) {
+  if (shape) {
+    const { A, B, A2, B2 } = leafCtrl(bx, by, tx, ty, hw, shape);
+    return join(cubicPts([bx, by], A, B, [tx, ty]), cubicPts([tx, ty], B2, A2, [bx, by]));
+  }
   const mx = (bx + tx) / 2;
   const my = (by + ty) / 2;
   const len = Math.hypot(tx - bx, ty - by) || 1;
@@ -60,7 +65,7 @@ function leafPts(bx, by, tx, ty, hw) {
 
 /** Blatt mit Mittelrippe. */
 function leaf(bx, by, tx, ty, hw, filled, ctx) {
-  let s = path(leafPath(bx, by, tx, ty, hw), filled);
+  let s = path(leafPath(bx, by, tx, ty, hw, ctx.shapes?.leaf), filled);
   if (!filled) s += ctx.thin(line(bx, by, bx + (tx - bx) * 0.78, by + (ty - by) * 0.78));
   return s;
 }
@@ -94,7 +99,7 @@ function fanShape(cx, cy, R, p, ctx) {
       const r = Math.min(hw, (rt - rb) * 0.3);
       out.push(g(path(dropPath(cx, cy - rt, cy - rb, r), p.filledPetals), `rotate(${n(deg)} ${n(cx)} ${n(cy)})`));
     } else {
-      out.push(path(leafPath(cx + dx * rb, cy + dy * rb, cx + dx * rt, cy + dy * rt, hw), p.filledPetals));
+      out.push(path(leafPath(cx + dx * rb, cy + dy * rb, cx + dx * rt, cy + dy * rt, hw, ctx.shapes?.leaf), p.filledPetals));
     }
   }
   if (p.rim) out.push(path(halfArc(cx, cy, tipR)));
@@ -108,11 +113,17 @@ function fanShape(cx, cy, R, p, ctx) {
   return out.join('');
 }
 
-function archCtrl(cx, by, bw, ah, shape) {
-  let c1, c2;
-  if (shape === 'onion') { c1 = [bw * 1.1, ah * 0.55]; c2 = [bw * 0.12, ah * 0.62]; }
-  else if (shape === 'round') { c1 = [bw, ah * 0.55]; c2 = [bw * 0.55, ah]; }
-  else { c1 = [bw, ah * 0.62]; c2 = [bw * 0.3, ah * 0.82]; }
+/** Kontrollpunkte der Bogenformen als Anteile von halber Breite (x) und Höhe (y). */
+export const ARCH_PRESETS = {
+  onion: { c1: [1.1, 0.55], c2: [0.12, 0.62] },
+  round: { c1: [1, 0.55], c2: [0.55, 1] },
+  pointed: { c1: [1, 0.62], c2: [0.3, 0.82] },
+};
+
+function archCtrl(cx, by, bw, ah, shape, custom) {
+  const k = custom || ARCH_PRESETS[shape] || ARCH_PRESETS.pointed;
+  const c1 = [bw * k.c1[0], ah * k.c1[1]];
+  const c2 = [bw * k.c2[0], ah * k.c2[1]];
   const L = [
     [cx - bw, by], [cx - c1[0], by - c1[1]], [cx - c2[0], by - c2[1]], [cx, by - ah],
   ];
@@ -121,14 +132,30 @@ function archCtrl(cx, by, bw, ah, shape) {
   ];
   return [L, R];
 }
-function archPath(cx, by, bw, ah, shape) {
-  const [L, R] = archCtrl(cx, by, bw, ah, shape);
+export function archPath(cx, by, bw, ah, shape, custom) {
+  const [L, R] = archCtrl(cx, by, bw, ah, shape, custom);
   const f = (p) => `${n(p[0])} ${n(p[1])}`;
   return `M${f(L[0])}C${f(L[1])} ${f(L[2])} ${f(L[3])}C${f(R[1])} ${f(R[2])} ${f(R[3])}`;
 }
-function archPts(cx, by, bw, ah, shape) {
-  const [L, R] = archCtrl(cx, by, bw, ah, shape);
+function archPts(cx, by, bw, ah, shape, custom) {
+  const [L, R] = archCtrl(cx, by, bw, ah, shape, custom);
   return join(cubicPts(...L, 30), cubicPts(...R, 30));
+}
+
+/** Paisley-Umriss in Einheitskoordinaten (0…1, y nach unten). Der runde Bauch ist fest. */
+export const PAISLEY_DEFAULT = {
+  T: [0.78, 0.03], s1c1: [0.97, 0.24], s1c2: [0.9, 0.45],
+  s2c1: [0.12, 0.34], s2c2: [0.42, 0.3], M: [0.56, 0.2], s3c1: [0.67, 0.13], s3c2: [0.72, 0.08],
+};
+export const PAISLEY_BODY = { cx: 0.46, cy: 0.62, rx: 0.34, ry: 0.32 };
+export function paisleyUnit(s = PAISLEY_DEFAULT) {
+  const B = PAISLEY_BODY;
+  return join(
+    cubicPts(s.T, s.s1c1, s.s1c2, [B.cx + B.rx, B.cy]),
+    arcPts(B.cx, B.cy, B.rx, B.ry, 0, -Math.PI, 30),
+    cubicPts([B.cx - B.rx, B.cy], s.s2c1, s.s2c2, s.M),
+    cubicPts(s.M, s.s3c1, s.s3c2, s.T)
+  );
 }
 
 const FAN_SMALL = { petals: 5, petalStyle: 'leaf', core: 'solid', rim: false, tipDots: false, filledPetals: true };
@@ -200,13 +227,14 @@ export const MOTIFS = {
       const { sw, echoGap: e } = ctx;
       const out = [];
       const cx = w / 2;
+      const cs = ctx.shapes?.arch; // eigene Form aus dem Editor
       const f = p.finial ? h * 0.13 : 0;
-      const AH = h - f;
-      const BW = (w / 2) * (p.shape === 'onion' ? 0.9 : 0.98);
+      const AH = (h - f) * (cs?.tipH ?? 1);
+      const BW = (w / 2) * (cs ? 0.94 * (cs.baseW ?? 1) : p.shape === 'onion' ? 0.9 : 0.98);
       const ah = AH - e;
       const bw = BW - e;
-      out.push(path(archPath(cx, h, bw, ah, p.shape)));
-      if (e) out.push(echoDraw(archPts(cx, h, BW, AH, p.shape), ctx));
+      out.push(path(archPath(cx, h, bw, ah, p.shape, cs)));
+      if (e) out.push(echoDraw(archPts(cx, h, BW, AH, p.shape, cs), ctx));
       let lastBw = bw;
       let lastAh = ah;
       let firstInner = null;
@@ -216,7 +244,7 @@ export const MOTIFS = {
         lastAh = ah * Math.pow(s, 0.8);
         if (k === 1) firstInner = [lastBw, lastAh];
         const isLast = k === p.nest;
-        const d = archPath(cx, h, lastBw, lastAh, p.shape);
+        const d = archPath(cx, h, lastBw, lastAh, p.shape, cs);
         out.push(isLast && p.filledInner ? path(d + 'Z', true) : ctx.thin(path(d)));
       }
       if (!p.filledInner) {
@@ -224,11 +252,11 @@ export const MOTIFS = {
         else if (p.center === 'fan') out.push(fanShape(cx, h, Math.min(lastBw, lastAh) * 0.8, FAN_SMALL, ctx));
         else out.push(circle(cx, h - lastAh * 0.35, Math.max(lastBw * 0.22, sw)));
       }
-      if (p.finial) out.push(path(dropPath(cx, 0, f * 0.95, f * 0.32), true));
+      if (p.finial) out.push(path(dropPath(cx, h - (h - f) * (cs?.tipH ?? 1) - f, h - (h - f) * (cs?.tipH ?? 1) - f * 0.05, f * 0.32), true));
       const regions = [];
       if (ctx.dotwork && firstInner) {
-        const outer = archPts(cx, h, bw, ah, p.shape);
-        regions.push({ poly: join(outer, archPts(cx, h, ...firstInner, p.shape).reverse()), grad: outer });
+        const outer = archPts(cx, h, bw, ah, p.shape, cs);
+        regions.push({ poly: join(outer, archPts(cx, h, ...firstInner, p.shape, cs).reverse()), grad: outer });
       }
       const edge = p.edgeDot ? circle(0, h - AH * 0.72, Math.max(w * 0.035, sw * 0.8)) : '';
       return { body: out.join(''), edge, regions };
@@ -280,13 +308,14 @@ export const MOTIFS = {
       const ty = TY + e * 1.6;
       const r = Math.max(R - e, R * 0.4);
       const bIn = by - e * 0.6;
-      let body = path(dropPath(cx, ty, bIn, r), p.filled);
-      if (e) body += echoDraw(dropPts(cx, TY, by, R), ctx);
+      const ds = ctx.shapes?.drop;
+      let body = path(dropPath(cx, ty, bIn, r, ds), p.filled);
+      if (e) body += echoDraw(dropPts(cx, TY, by, R, ds), ctx);
       if (!p.filled && p.innerDot && !ctx.dotwork) body += circle(cx, bIn - r, Math.max(r * 0.38, sw * 0.8));
       let edge = p.alt ? path(dropPath(0, by * 0.4, by, R * 0.5), true) : '';
       const regions = [];
       if (ctx.dotwork && !p.filled) {
-        const pts = dropPts(cx, ty, bIn, r);
+        const pts = dropPts(cx, ty, bIn, r, ds);
         regions.push({ poly: p.pointIn ? mapPts(pts, (x, y) => [x, by - y]) : pts });
       }
       if (p.pointIn) {
@@ -504,13 +533,8 @@ export const MOTIFS = {
       filledCore: rng.chance(0.4),
     }),
     draw(w, h, p, ctx) {
-      const C = [0.46, 0.62];
-      const unit = join(
-        cubicPts([0.78, 0.03], [0.97, 0.24], [0.9, 0.45], [0.8, 0.62]),
-        arcPts(0.46, 0.62, 0.34, 0.32, 0, -Math.PI, 30),
-        cubicPts([0.12, 0.62], [0.12, 0.34], [0.42, 0.3], [0.56, 0.2]),
-        cubicPts([0.56, 0.2], [0.67, 0.13], [0.72, 0.08], [0.78, 0.03])
-      );
+      const C = [PAISLEY_BODY.cx, PAISLEY_BODY.cy];
+      const unit = paisleyUnit(ctx.shapes?.paisley);
       const toTile = (pts, s = 1) =>
         mapPts(pts, (x, y) => {
           const ux = C[0] + (x - C[0]) * s;
@@ -570,10 +594,10 @@ export const MOTIFS = {
         const [x0, y0] = S(bx, by);
         const [x1, y1] = S(bx + Math.cos(rad) * pt.L, by - Math.sin(rad) * pt.L);
         const hw = pt.L * s * 0.15;
-        out.push(path(leafPath(x0, y0, x1, y1, hw), !!pt.filled));
+        out.push(path(leafPath(x0, y0, x1, y1, hw, ctx.shapes?.leaf), !!pt.filled));
         if (!pt.filled && p.veins && !(ctx.dotwork && pt.center))
           out.push(ctx.thin(line(x0 + (x1 - x0) * 0.18, y0 + (y1 - y0) * 0.18, x0 + (x1 - x0) * 0.72, y0 + (y1 - y0) * 0.72)));
-        if (ctx.dotwork && !pt.filled && pt.L !== Lo) regions.push({ poly: leafPts(x0, y0, x1, y1, hw) });
+        if (ctx.dotwork && !pt.filled && pt.L !== Lo) regions.push({ poly: leafPts(x0, y0, x1, y1, hw, ctx.shapes?.leaf) });
       }
       if (p.bowl) {
         const [ax, ay] = S(bx - w * 0.3, by - h * 0.07);

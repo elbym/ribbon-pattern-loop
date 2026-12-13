@@ -37,6 +37,19 @@
         <p class="opthint" id="optHint"></p>
       </div>
 
+      <div class="field">
+        <span class="label">Formen anpassen</span>
+        <div class="chips" id="forms"></div>
+        <div class="editor" id="editor" hidden>
+          <svg id="edSvg" viewBox="0 0 100 100" role="img" aria-label="Form-Editor: Punkte ziehen"></svg>
+          <p class="opthint" id="edHint"></p>
+          <div class="edrow">
+            <button class="btn ghost" id="edReset" type="button">Zurücksetzen</button>
+            <button class="btn ghost" id="edFind" type="button">Muster mit dieser Form</button>
+          </div>
+        </div>
+      </div>
+
       <label class="field">
         <span class="label">Dichte <output id="repeatsOut"></output></span>
         <input type="range" id="repeats" min="3" max="24" step="1" />

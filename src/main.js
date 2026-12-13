@@ -1,5 +1,6 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, describe, STYLES, OPTIONS, randomSeed } from './engine/index.js';
+import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed } from './engine/index.js';
+import { createEditor } from './editor.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,7 +19,7 @@ const DEFAULTS = {
 const optOn = (k) => !!(state.opts & (1 << OPTIONS.findIndex((o) => o.key === k)));
 const optsObj = () => Object.fromEntries(OPTIONS.map((o) => [o.key, optOn(o.key)]));
 
-const state = { ...DEFAULTS, ...readHash() };
+const state = { ...DEFAULTS, ...readHash(), shapes: loadShapes() };
 if (!state.seed) state.seed = randomSeed();
 if (!STYLES[state.style]) state.style = DEFAULTS.style;
 const seedHistory = [];
@@ -59,6 +60,93 @@ $('optsRandom').addEventListener('click', () => {
   $('optHint').textContent = '';
   update();
 });
+
+// --- Form-Editor -------------------------------------------------------------
+// Eigene Formen gelten für alle Muster (unabhängig vom Seed) und werden im Browser gemerkt.
+let openForm = null;
+let raf = 0;
+const scheduleUpdate = () => {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    update();
+  });
+};
+const editor = createEditor($('edSvg'), (shape) => {
+  state.shapes[openForm] = shape;
+  saveShapes();
+  scheduleUpdate();
+});
+
+const defaultShape = (form) => {
+  if (form === 'arch') {
+    const row = current?.design.rows.find((r) => r.motif === 'arch');
+    return FORMS.arch.defaults(row?.p.shape);
+  }
+  return FORMS[form].defaults();
+};
+
+Object.entries(FORMS).forEach(([key, F]) => {
+  const b = document.createElement('button');
+  b.className = 'chip form';
+  b.type = 'button';
+  b.textContent = F.label;
+  b.dataset.form = key;
+  b.addEventListener('click', () => {
+    if (openForm === key) {
+      openForm = null;
+      $('editor').hidden = true;
+    } else {
+      openForm = key;
+      $('editor').hidden = false;
+      editor.open(key, state.shapes[key] || defaultShape(key));
+      $('editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    update();
+  });
+  $('forms').append(b);
+});
+
+$('edReset').addEventListener('click', () => {
+  delete state.shapes[openForm];
+  saveShapes();
+  editor.set(defaultShape(openForm));
+  update();
+});
+
+// Würfelt so lange, bis die geöffnete Form im Muster vorkommt
+$('edFind').addEventListener('click', () => {
+  const F = FORMS[openForm];
+  if (F.organic) state.opts |= 1 << OPTIONS.findIndex((o) => o.key === 'organic');
+  const organic = optOn('organic');
+  const tryStyles = [state.style, 'mehndi', 'mixed'];
+  for (const style of tryStyles) {
+    for (let k = 0; k < 400; k++) {
+      const seed = randomSeed();
+      const d = compose({ seed, style, complexity: state.complexity / 100, symmetric: state.symmetric, organic });
+      if (formsIn(d).includes(openForm)) {
+        seedHistory.push(state.seed);
+        state.seed = seed;
+        state.style = style;
+        update();
+        return;
+      }
+    }
+  }
+});
+
+function loadShapes() {
+  try {
+    return JSON.parse(localStorage.getItem('bandmuster.formen') || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+function saveShapes() {
+  try {
+    localStorage.setItem('bandmuster.formen', JSON.stringify(state.shapes));
+  } catch { /* Speicher nicht verfügbar */ }
+}
 
 // --- Regler ---------------------------------------------------------------
 const bind = (id, key, parse = Number) => {
@@ -165,6 +253,7 @@ function update() {
     repeats: state.repeats,
     strokeWidth: state.stroke,
     opts: optsObj(),
+    shapes: state.shapes,
   });
   // Vorschau: feste mm-Angaben entfernen, damit die Grafik die Breite füllt
   $('preview').innerHTML = current.svg.replace(/ width="[^"]+mm" height="[^"]+mm"/, ' width="100%"');
@@ -176,6 +265,18 @@ function update() {
   $('strokeOut').textContent = `${state.stroke.toFixed(2)} mm`;
   $('back').disabled = !seedHistory.length;
   document.querySelectorAll('.chip[data-style]').forEach((c) => c.classList.toggle('on', c.dataset.style === state.style));
+  const used = formsIn(current.design);
+  document.querySelectorAll('.chip.form').forEach((c) => {
+    c.classList.toggle('on', c.dataset.form === openForm);
+    c.classList.toggle('mod', !!state.shapes[c.dataset.form]);
+    c.classList.toggle('absent', !used.includes(c.dataset.form));
+  });
+  if (openForm) {
+    $('edHint').textContent = used.includes(openForm)
+      ? `Punkte ziehen – ${FORMS[openForm].hint}.`
+      : 'Diese Form kommt im aktuellen Muster nicht vor. „Muster mit dieser Form“ würfelt eins.';
+    $('edFind').hidden = used.includes(openForm);
+  }
   document.querySelectorAll('.chip.opt').forEach((c) => {
     const on = !!(state.opts & (1 << +c.dataset.bit));
     c.classList.toggle('on', on);

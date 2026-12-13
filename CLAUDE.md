@@ -25,7 +25,9 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
+  shapes.js        bearbeitbare Grundformen (FORMS) für den Form-Editor
 src/main.js        Oberfläche, Regler, Export
+src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
 
@@ -61,6 +63,17 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Rhythmus bei ungerader Dichte: an der Naht stehen zwei gleiche Varianten nebeneinander. Bei Armbändern
   gerade Dichte empfehlen.
 - Mittelstück und Anhänger vergrößern die Bandhöhe (viewBox wird über minY/maxY berechnet).
+
+### Form-Editor („Formen anpassen“)
+- Bearbeitbar: Mehndi-Bogen (`ARCH_PRESETS` + tipH/baseW), Paisley (`PAISLEY_DEFAULT`, Bauch fest),
+  Tropfen (`DROP_DEFAULT`), Blatt (`LEAF_DEFAULT`, wirkt auf Blätter, Ranke, Lotus und Fächerblätter).
+- Eigene Formen liegen in `state.shapes`, werden in `localStorage` (`bandmuster.formen`) gemerkt und als
+  `render(..., { shapes })` → `ctx.shapes` an die Motive gegeben. Sie gelten für jedes Muster, unabhängig vom Seed.
+- Ohne eigene Form rendern alle Motive exakt wie vorher (Standardwerte = alte Konstanten).
+- Beim Ziehen wird das Band per `requestAnimationFrame` neu gerendert → Wirkung sofort sichtbar.
+- Neue bearbeitbare Form: Kontrollpunkte als Parameter in der Engine herausziehen, Eintrag in `FORMS`
+  (shapes.js) und eine `SPECS`-Beschreibung (draw/apply) in editor.js.
+- Export: eigene Formen stehen als JSON in `<desc>` (formen=…).
 
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.
@@ -101,7 +114,8 @@ Kandidaten (intern teils schon als Zufallswerte vorhanden):
    nicht über das Kachelsystem lösbar.
 4. **Konturen-Export**: Striche in geschlossene Flächen umwandeln (für Schneideplotter/Stencil-Software,
    z. B. mit paper.js oder clipper). Heute exportieren Linien als `stroke`.
-5. Presets als JSON speichern/laden.
+5. Presets als JSON speichern/laden (inkl. eigener Formen).
+6. Form-Editor erweitern: Lotus-Anordnung, Fächer, Bogenkante; Anfasser direkt im Band; Undo.
 
 ## Hinweise
 - Die Vorlage-Bilder des Nutzers stammen von Stock-Seiten – nur als Inspiration, nichts 1:1 nachbauen.

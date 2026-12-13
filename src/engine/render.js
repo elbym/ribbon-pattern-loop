@@ -25,9 +25,10 @@ const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'dia
  * @param {number} o.repeats      Anzahl Hauptmotive über die Länge (Dichte)
  * @param {number} o.strokeWidth  Linienstärke in mm
  * @param {object} o.opts         Ornament-Optionen { weight, echo, dotwork, rhythm, center, gussets, offset }
+ * @param {object} o.shapes       eigene Formen aus dem Form-Editor { arch, paisley, drop, leaf }
  * @returns {{ svg: string, width: number, height: number }}
  */
-export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, opts = {} } = {}) {
+export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, opts = {}, shapes = {} } = {}) {
   const L = length;
   const w = L / repeats;
   const sw = strokeWidth;
@@ -47,6 +48,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     echoGap: opts.echo && size >= 6 ? Math.max(rowSw * 2.2, size * 0.09) : 0,
     echoStyle: 'line',
     dotwork: !!opts.dotwork && size >= 7,
+    shapes,
   });
 
   const dotsFor = (regions, ctx, seed) => {
@@ -171,7 +173,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   const vbY = minY - pad;
   const vbH = maxY - minY + 2 * pad;
   const on = OPTIONS.filter((o) => opts[o.key]).map((o) => o.key).join(',') || 'keine';
-  const desc = `Bandmuster seed=${design.seed} stil=${design.style} verspieltheit=${design.complexity.toFixed(2)} symmetrisch=${design.symmetric} laenge=${L}mm wiederholungen=${repeats} linie=${sw}mm optionen=${on}`;
+  const desc = `Bandmuster seed=${design.seed} stil=${design.style} verspieltheit=${design.complexity.toFixed(2)} symmetrisch=${design.symmetric} laenge=${L}mm wiederholungen=${repeats} linie=${sw}mm optionen=${on}${Object.keys(shapes).length ? ' formen=' + JSON.stringify(shapes, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)) : ''}`;
 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(L)}mm" height="${n(vbH)}mm" viewBox="0 ${n(vbY)} ${n(L)} ${n(vbH)}">` +

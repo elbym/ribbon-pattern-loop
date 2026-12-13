@@ -114,7 +114,7 @@ export const PARTS = {
   swag: {
     shape: pick('Form', { round: 'Bogen', pointed: 'Spitzbogen', v: 'V' }),
     rows: num('Punktreihen', 1, 2, 1, 1),
-    sizes: pick('Punktgrößen', { accent: 'mit großen Punkten', even: 'gleich', grow: 'zur Mitte größer' }),
+    sizes: pick('Punktgrößen', { accent: 'mit großen Punkten', even: 'gleich', grow: 'zur Mitte größer', shrink: 'zur Mitte kleiner' }),
     inner: pick('Innen', { trio: 'drei Tropfen', drop: 'Tropfen', lens: 'Linse', none: 'leer' }),
     filled: bool('Tropfen schwarz'),
     edgeDot: bool('Punkt zwischen den Girlanden'),

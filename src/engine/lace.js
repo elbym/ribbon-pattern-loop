@@ -186,7 +186,8 @@ export const SWAG = {
         let q = rr;
         if (p.sizes === 'accent' && j % 3 === 0) q = rr * 1.6;
         if (p.sizes === 'grow') q = rr * (0.8 + 0.8 * (1 - j / k));
-        if (j === 0 && big) q = Math.max(q, rr * 1.9);
+        if (p.sizes === 'shrink') q = rr * (0.7 + 0.9 * (j / k)); // außen groß, Scheitel klein
+        if (j === 0 && big && p.sizes !== 'shrink') q = Math.max(q, rr * 1.9);
         const [x, y] = at(half, s);
         dots.push(circle(x, y, q));
         if (j) dots.push(circle(2 * cx - x, y, q));

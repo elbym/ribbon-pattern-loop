@@ -20,14 +20,26 @@
     </section>
 
     <section class="panel">
+      <div class="tabs" role="tablist" aria-label="Was möchtest du gestalten?">
+        <button type="button" role="tab" id="tabBand" data-mode="band" aria-selected="true">Band</button>
+        <button type="button" role="tab" id="tabFeather" data-mode="feder" aria-selected="false" tabindex="-1">Einzelfeder</button>
+      </div>
+
       <div class="seedrow">
         <button class="btn ghost" id="back" title="Vorheriges Muster" aria-label="Vorheriges Muster">←</button>
         <button class="btn primary" id="dice">Neu würfeln</button>
         <label class="seed">Nr.<input id="seed" type="number" inputmode="numeric" min="1" /></label>
       </div>
 
+      <div class="tabpanel" role="tabpanel" id="panelBand" aria-labelledby="tabBand">
+      <section class="field kit" aria-labelledby="kitTitle">
+        <h2 class="label" id="kitTitle">Baukasten</h2>
+        <p class="opthint" id="kitHint"></p>
+        <div id="kit"></div>
+      </section>
+
       <div class="field">
-        <span class="label">Stil</span>
+        <span class="label">Stil für neue Vorschläge</span>
         <div class="chips" id="styles"></div>
       </div>
 
@@ -55,7 +67,7 @@
         <input type="range" id="repeats" min="3" max="24" step="1" />
       </label>
 
-      <label class="field">
+      <label class="field" id="complexityField">
         <span class="label">Verspieltheit <output id="complexityOut"></output></span>
         <input type="range" id="complexity" min="0" max="100" step="1" />
       </label>
@@ -70,11 +82,50 @@
         <label class="len">Länge <input type="number" id="length" min="20" max="1000" step="5" inputmode="numeric" /> mm</label>
       </div>
 
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="panelFeather" aria-labelledby="tabFeather" hidden>
+        <div class="field">
+          <span class="label">Look</span>
+          <div class="chips" id="looks"></div>
+        </div>
+        <label class="field">
+          <span class="label">Länge <output id="fLengthOut"></output></span>
+          <input type="range" id="fLength" step="5" />
+        </label>
+        <label class="field">
+          <span class="label">Schwung <output id="fCurveOut"></output></span>
+          <input type="range" id="fCurve" step="5" />
+        </label>
+        <label class="field">
+          <span class="label">Breite der Fahne <output id="fWidthOut"></output></span>
+          <input type="range" id="fWidth" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Dichte der Äste <output id="fDensityOut"></output></span>
+          <input type="range" id="fDensity" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Größe des Auges <output id="fEyeOut"></output></span>
+          <input type="range" id="fEye" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Linienstärke <output id="fStrokeOut"></output></span>
+          <input type="range" id="fStroke" step="0.05" />
+        </label>
+        <section class="field kit" aria-labelledby="fKitTitle">
+          <h2 class="label" id="fKitTitle">Bausteine der Feder</h2>
+          <div id="fKit" class="rowedit"></div>
+        </section>
+        <label class="toggle"><input type="checkbox" id="fDotwork" /><span>Punktschattierung</span></label>
+        <label class="toggle" id="fPearlsRow"><input type="checkbox" id="fPearls" /><span>Punkte an den Astspitzen</span></label>
+      </div>
+
       <div class="export">
         <button class="btn primary" id="download">SVG herunterladen</button>
         <button class="btn ghost" id="copy">SVG kopieren</button>
       </div>
-      <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</p>
+      <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. <span id="bandHint">Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</span></p>
     </section>
   </div>
   <script type="module" src="/src/main.js"></script>

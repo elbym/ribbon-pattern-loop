@@ -16,7 +16,7 @@ export const OPTIONS = [
   { key: 'offset', label: 'Versatz', hint: 'Zeilen um eine halbe Kachel verschoben' },
 ];
 
-const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus']);
+export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock']);
 
 /**
  * @param {object} design         Ergebnis von compose()
@@ -43,8 +43,8 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
 
   const makeCtx = (rowSw, size) => ({
     sw: rowSw,
-    thinW: opts.weight ? thinW : rowSw,
-    thin: (s) => (opts.weight && s ? `<g stroke-width="${n(thinW)}">${s}</g>` : s),
+    thinW: opts.weight ? Math.min(thinW, rowSw) : rowSw,
+    thin: (s) => (opts.weight && s ? `<g stroke-width="${n(Math.min(thinW, rowSw))}">${s}</g>` : s),
     echoGap: opts.echo && size >= 6 ? Math.max(rowSw * 2.2, size * 0.09) : 0,
     echoStyle: 'line',
     dotwork: !!opts.dotwork && size >= 7,
@@ -62,7 +62,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
 
   design.rows.forEach((row, ri) => {
     if (row.type === 'sep') {
-      const h = separatorHeight(row.kind, sw, w);
+      const h = separatorHeight(row.kind, sw, w, row.size);
       parts.push(`<g transform="translate(0 ${n(y)})">${drawSeparator(row.kind, L, h, sw)}</g>`);
       y += h;
       return;
@@ -71,10 +71,11 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     const tw = w / row.m;
     const reps = repeats * row.m;
     const h = tw * row.aspect;
-    const rowSw = opts.weight && row.role === 'main' ? sw * 1.5 : sw;
+    let rowSw = opts.weight && row.role === 'main' ? sw * 1.5 : sw;
+    if (row.line && row.line !== 1) rowSw = Math.max(0.2, rowSw * row.line);
     const size = Math.min(tw, h);
     const ctx = makeCtx(rowSw, size);
-    if (!ECHO_MOTIFS.has(row.motif)) ctx.echoGap = 0;
+    if (!ECHO_MOTIFS.has(row.motif) || row.fx?.echoStyle === 'none') ctx.echoGap = 0;
     ctx.echoStyle = row.fx?.echoStyle || 'line';
 
     const seedBase = design.seed * 31 + ri * 101;
@@ -89,9 +90,9 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       bodyB = B.body + dotsFor(B.regions, ctx, seedBase + 5000);
     }
     let edge = A.edge;
-    if (opts.gussets && GUSSET_BOX[row.motif]) edge = drawGusset(row.fx?.gusset || 'drop', tw, h, GUSSET_BOX[row.motif], ctx);
+    if (opts.gussets && GUSSET_BOX[row.motif] && row.fx?.gusset !== 'none') edge = drawGusset(row.fx?.gusset || 'drop', tw, h, GUSSET_BOX[row.motif], ctx);
 
-    const off = opts.offset && motifIdx % 2 === 1 ? tw / 2 : 0;
+    const off = ((opts.offset && motifIdx % 2 === 1 ? 0.5 : 0) + (row.shift || 0)) % 1 * tw;
     motifIdx++;
 
     // Mittelstück: ersetzt 2–3 Kacheln der Hauptzeile
@@ -120,11 +121,12 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     parts.push(`<g transform="${t}"${sAttr}>${tiles}</g>`);
 
     if (med) {
-      const kind = design.organic ? 'lotus' : 'fan';
+      const kind = design.medallion.kind || (design.organic ? 'lotus' : 'fan');
       const medW = 2 * med.R;
       const medH = kind === 'fan' ? med.R : medW * 0.62;
       const mctx = makeCtx(rowSw, Math.min(medW, medH) * 0.6);
       mctx.echoStyle = row.fx?.echoStyle || 'line';
+      if (row.fx?.echoStyle === 'none') mctx.echoGap = 0;
       const D = MOTIFS[kind].draw(medW, medH, design.medallion[kind], mctx);
       const content = D.body + dotsFor(D.regions, mctx, design.seed * 31 + 9999);
       overlays.push(
@@ -141,7 +143,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   maxY = Math.max(maxY, H);
 
   // Anhänger unter dem Mittelstück (nur bei nicht gespiegelten Bändern)
-  if (opts.center && !design.symmetric && firstMedallionX !== null) {
+  if (opts.center && !design.symmetric && design.medallion.pendant !== 'none' && firstMedallionX !== null) {
     const cx = firstMedallionX;
     const u = w * 0.45;
     const y0 = H;
@@ -174,7 +176,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   const vbY = minY - pad;
   const vbH = maxY - minY + 2 * pad;
   const on = OPTIONS.filter((o) => opts[o.key]).map((o) => o.key).join(',') || 'keine';
-  const desc = `Bandmuster seed=${design.seed} stil=${design.style} verspieltheit=${design.complexity.toFixed(2)} symmetrisch=${design.symmetric} laenge=${L}mm wiederholungen=${repeats} linie=${sw}mm optionen=${on}${Object.keys(shapes).length ? ' formen=' + JSON.stringify(shapes, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)) : ''}`;
+  const desc = `Bandmuster seed=${design.seed} stil=${design.style} verspieltheit=${design.complexity.toFixed(2)} symmetrisch=${design.symmetric} laenge=${L}mm wiederholungen=${repeats} linie=${sw}mm optionen=${on}${Object.keys(shapes).length ? ' formen=' + JSON.stringify(shapes, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)) : ''}${design.kit ? ' aufbau=' + JSON.stringify(design.kit) : ''}`;
 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(L)}mm" height="${n(vbH)}mm" viewBox="0 ${n(vbY)} ${n(L)} ${n(vbH)}">` +

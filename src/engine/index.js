@@ -8,7 +8,7 @@ export { MOTIFS, GUSSET_BOX } from './motifs.js';
 export * from './kit.js';
 export { createRng } from './rng.js';
 export { randomSeed } from './rng.js';
-export { renderFeather, lookVariant, FEATHER_PARAMS } from './feather.js';
+export { renderFeather, lookVariant, featherSliders, FEATHER_PARAMS } from './feather.js';
 export { LOOKS } from './plume.js';
 export { FORMS, formsIn } from './shapes.js';
 export { archPath, paisleyUnit, PAISLEY_BODY } from './motifs.js';

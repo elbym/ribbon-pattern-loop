@@ -408,8 +408,52 @@ export function renderFeather({ seed, look = 'natur', dotwork = true, pearls = f
 }
 
 /** Gewürfelte Bausteine eines Looks (Startpunkt für den Baukasten). */
-export const lookVariant = (look, seed) =>
-  look === 'klassisch' ? featherVariant(createRng(seed)) : plumeVariant(look, createRng(seed));
+export const lookVariant = (look, seed) => ({
+  ...(look === 'klassisch' ? featherVariant(createRng(seed)) : plumeVariant(look, createRng(seed))),
+  ...lookExtras(look, createRng(seed * 7919 + 17)),
+});
+
+/**
+ * Bausteine, die ein Look früher fest vorgab. Eigener Zufallsstrom, damit die übrigen Werte einer Nummer
+ * gleich bleiben. Meist bleibt der typische Wert des Looks (keep), sonst etwas anderes – so bleibt der Look erkennbar.
+ */
+function lookExtras(look, rng) {
+  const keep = (def, others, k = 0.6) => (rng.chance(k) ? def : rng.pick(others));
+  const quill = rng.range(0.8, 1.5);
+  if (look === 'klassisch')
+    return { coreSize: rng.range(0.3, 0.42), ring: rng.range(0.66, 0.8), bare: rng.range(0.08, 0.2), quill };
+  const x = { quill, shade: rng.range(0.45, 0.95), spread: rng.range(0.85, 1.2) };
+  if (look === 'ornament')
+    return {
+      ...x, core: keep('drop', ['heart', 'iris']), inner: keep(true, [false], 0.7), petalShape: keep('pointed', ['round']),
+      fill: keep('dots', ['lines'], 0.7), double: keep(true, [false], 0.7), tails: keep(true, [false], 0.7),
+      tipDots: keep(true, [false], 0.7), symmetric: true,
+    };
+  if (look === 'locken')
+    return {
+      ...x, core: keep('iris', ['heart', 'drop']), rows: keep(0, [1, 2]), inner: keep(false, [true]),
+      petals: rng.int(16, 30), petalShape: keep('round', ['pointed']), fill: keep('lines', ['dots']), double: keep(false, [true], 0.75),
+      tipDots: keep(false, [true]), buds: keep(false, [true], 0.75), pendant: keep('none', ['chain', 'drop'], 0.75),
+    };
+  return {
+    ...x, core: keep('heart', ['drop', 'iris']), rows: keep(1, [0, 2]), inner: keep(false, [true]),
+    petalShape: keep('round', ['pointed']), fill: keep('dots', ['lines'], 0.7), double: keep(false, [true], 0.75),
+    tails: keep(true, [false], 0.7), tipDots: keep(false, [true]), buds: keep(false, [true], 0.75),
+    pendant: keep('none', ['chain', 'drop'], 0.75), symmetric: keep(false, [true], 0.8),
+  };
+}
+
+/** Gewürfelte Form-Regler der Einzelfeder (Schwung, Breite, Dichte, Auge) zu einer Nummer. */
+export function featherSliders(look, seed) {
+  const rng = createRng(seed * 104729 + 3);
+  const curve = Math.round(rng.range(20, 80)) * (rng.chance(0.5) ? 1 : -1);
+  return {
+    curve: look === 'ornament' ? 0 : curve,
+    width: Math.round(rng.range(35, 80)),
+    density: Math.round(rng.range(45, 90)),
+    eye: Math.round(rng.range(30, 75)),
+  };
+}
 
 function featherSvg(content, [x0, x1, y0, y1], sw, desc) {
   const pad = 1;

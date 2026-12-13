@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
+import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 
@@ -31,7 +31,7 @@ const histories = { band: [], feder: [] };
 /** Merkt den Stand für „Zurück“: Nummer und eigener Aufbau, beim Band auch der Stil. */
 const pushState = () => {
   const s = active();
-  const snap = mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve } : { seed: s.seed, style: s.style, kit: s.kit };
+  const snap = mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye } : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
 };
@@ -227,7 +227,8 @@ $('symmetric').addEventListener('change', (e) => {
 /** Neues Muster aus einer Nummer: ersetzt auch einen eigenen Aufbau (mit „Zurück“ wieder da). */
 function newSeed(seed) {
   pushState();
-  Object.assign(active(), mode === 'feder' ? { seed, parts: null } : { seed, kit: null });
+  // Einzelfeder: auch die Form-Regler (Schwung, Breite, Dichte, Auge) kommen aus der Nummer
+  Object.assign(active(), mode === 'feder' ? { seed, parts: null, ...featherSliders(feather.look, seed) } : { seed, kit: null });
   update();
   resetKit();
 }
@@ -311,7 +312,7 @@ for (const [key, label] of Object.entries(LOOKS)) {
 }
 const featherParts = () => feather.parts || cleanFeather(feather.look, lookVariant(feather.look, feather.seed));
 function drawFeatherKit() {
-  $('fCurve').value = feather.curve;
+  for (const k of ['curve', 'width', 'density', 'eye']) $(fId(k)).value = feather[k];
   $('fPearlsRow').hidden = feather.look !== 'klassisch';
   refill($('fKit'), controls(featherPartsOf(feather.look), featherParts(), (k, v, done) => {
     step(() => (feather.parts = { ...featherParts(), [k]: v }), done);

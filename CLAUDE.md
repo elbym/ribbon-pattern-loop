@@ -140,6 +140,9 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - `drawFeather()` zeichnet die Band-Kachel und den Look „Klassisch“ der Einzelfeder.
 - Die anderen Looks (`LOOKS`) zeichnet `drawPlume()` in plume.js. Ein Look ist vor allem ein Satz Startwerte (`plumeVariant`),
   die Regler stehen in `PLUME_PARTS` (kit.js). Eigene Geometrie hat nur „Locken“ (Strähnen mit Ober- und Unterkante).
+- „Neu würfeln“ würfelt **alle** Bausteine: `lookVariant` = Look-Variante + `lookExtras` (eigener Zufallsstrom; Werte, die
+  ein Look früher fest vorgab, bleiben meist beim typischen Wert, damit der Look erkennbar bleibt). Dazu kommen die
+  Form-Regler Schwung, Breite, Dichte, Auge aus `featherSliders(look, seed)`; Länge und Linienstärke bleiben.
 - In plume.js steht alles Gezeichnete im Punktraster `ink`. Neue Elemente erst mit `ink.free()` prüfen, dann eintragen.
 - Mindestabstand: Äste wachsen schrittweise und enden, bevor sie einem anderen Ast näher als `gap` kommen
   (`spacingGrid`, nie unter Linie + 0,3 mm). Deshalb bestimmt die **Reihenfolge** der Äste, welche lang werden.

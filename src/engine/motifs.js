@@ -28,6 +28,7 @@
 import { n, path, circle, line, poly, g, dropPath, dropCtrl, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
 import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample } from './geom.js';
 import { KNOT } from './knot.js';
+import { PEACOCK } from './feather.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
@@ -678,6 +679,7 @@ export const MOTIFS = {
 };
 
 MOTIFS.knot = KNOT; // Keltische Knoten (eigene Datei knot.js)
+MOTIFS.peacock = PEACOCK; // Pfauenfeder (eigene Datei feather.js)
 
 // ---------------------------------------------------------------------------
 // Zwickel: Zierelemente in den Lücken zwischen zwei Hauptmotiven (Option "Zwickel").
@@ -719,16 +721,20 @@ export const SEPARATORS = {
   single: { label: 'Linie' },
   double: { label: 'Doppellinie' },
   thick: { label: 'Balken' },
+  gap: { label: 'Abstand' },
 };
 
 /** Höhe einer Trennlinie in mm, abhängig von Linienstärke und Kachelbreite. */
-export function separatorHeight(kind, sw, w) {
+export function separatorHeight(kind, sw, w, size = 1) {
+  if (size !== 1) return Math.max(separatorHeight(kind, sw, w) * size, kind === 'double' ? sw * 2 + 0.3 : sw);
+  if (kind === 'gap') return Math.max(sw * 2, w * 0.08);
   if (kind === 'single') return sw;
   if (kind === 'thick') return Math.max(sw * 2.5, w * 0.06);
   return sw * 2 + Math.max(sw * 1.5, w * 0.05); // double
 }
 
 export function drawSeparator(kind, L, h, sw) {
+  if (kind === 'gap') return '';
   if (kind === 'thick') return `<rect x="0" y="0" width="${n(L)}" height="${n(h)}" fill="#000" stroke="none"/>`;
   if (kind === 'single') return line(0, h / 2, L, h / 2);
   return line(0, sw / 2, L, sw / 2) + line(0, h - sw / 2, L, h - sw / 2);

@@ -13,7 +13,7 @@ export const STYLES = {
     filler: { beads: 3, ladder: 2, dots: 2, lattice: 1, drops: 1, zigzag: 1, fan: 1 },
     fringe: { scallop: 2, drops: 3, zigzag: 1, dots: 1, beads: 1, fan: 1 },
     seps: { single: 2, double: 3, thick: 1 },
-    organic: { main: { paisley: 4, lotus: 4, vine: 2 }, filler: { leaves: 2, vine: 1 }, fringe: { lotus: 1, leaves: 1 } },
+    organic: { main: { paisley: 4, lotus: 4, vine: 2, peacock: 4 }, filler: { leaves: 2, vine: 1 }, fringe: { lotus: 1, leaves: 1, peacock: 1 } },
   },
   deco: {
     label: 'Art déco',

@@ -1,16 +1,22 @@
 // Öffentliche Schnittstelle der Engine. Läuft im Browser und in Node (kein DOM).
-import { compose, describe } from './compose.js';
-import { render, OPTIONS } from './render.js';
-export { compose, describe, render, OPTIONS };
+import { compose, describe, applyKit } from './compose.js';
+import { render, OPTIONS, ECHO_MOTIFS } from './render.js';
+export { compose, describe, render, OPTIONS, ECHO_MOTIFS };
 export { STYLES } from './styles.js';
-export { MOTIFS } from './motifs.js';
+import { cleanKit } from './kit.js';
+export { MOTIFS, GUSSET_BOX } from './motifs.js';
+export * from './kit.js';
+export { createRng } from './rng.js';
 export { randomSeed } from './rng.js';
+export { renderFeather, featherVariant, FEATHER_PARAMS } from './feather.js';
 export { FORMS, formsIn } from './shapes.js';
 export { archPath, paisleyUnit, PAISLEY_BODY } from './motifs.js';
 export { dropPath, dropCtrl, leafPath, leafCtrl } from './svg.js';
 export { smoothPath } from './geom.js';
 
-export function generate({ seed, style, complexity, symmetric, length, repeats, strokeWidth, opts = {}, shapes = {} }) {
-  const design = compose({ seed, style, complexity, symmetric, organic: !!opts.organic });
+export function generate({ seed, style, complexity, symmetric, length, repeats, strokeWidth, opts = {}, shapes = {}, kit = null }) {
+  let design = compose({ seed, style, complexity, symmetric, organic: !!opts.organic });
+  const own = cleanKit(kit);
+  if (own) design = applyKit(design, own);
   return { design, ...render(design, { length, repeats, strokeWidth, opts, shapes }) };
 }

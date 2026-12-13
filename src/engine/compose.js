@@ -63,12 +63,8 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
 
   let rows;
   if (symmetric) {
-    const mirrored = half
-      .slice()
-      .reverse()
-      .map((r) => (r.type === 'motif' ? { ...r, dir: r.dir === 'up' ? 'down' : 'up' } : r));
-    const center = c > 0.4 ? [motifRow('filler', 0, 'up', last)] : [];
-    rows = center.length ? [...half, ...center, ...mirrored] : [...half, ...mirrored.slice(1)];
+    if (c > 0.4) half.push(motifRow('filler', 0, 'up', last)); // Mitte = Spiegelachse
+    rows = mirrorRows(half);
   } else {
     rows = half;
     if (rng.chance(0.45 + c * 0.45)) {
@@ -84,8 +80,23 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     pendant: fx.pick(['drops', 'chain', 'tassel']),
   };
 
-  return { seed, style, complexity: c, symmetric, organic, rows, medallion };
+  return { seed, style, complexity: c, symmetric, organic, base: half, rows, medallion };
 }
+
+/** Spiegelt eine Zeilenfolge an ihrer letzten Zeile (die Achse kommt nur einmal vor). */
+export const mirrorRows = (base) => [
+  ...base,
+  ...base.slice(0, -1).reverse().map((r) => (r.type === 'motif' ? { ...r, dir: r.dir === 'up' ? 'down' : 'up' } : r)),
+];
+
+/** Ersetzt den gewürfelten Aufbau durch einen eigenen aus dem Baukasten (geprüftes kit aus cleanKit). */
+export const applyKit = (design, kit) => ({
+  ...design,
+  kit,
+  base: kit.rows,
+  rows: design.symmetric ? mirrorRows(kit.rows) : kit.rows,
+  medallion: { ...design.medallion, ...kit.medallion },
+});
 
 /** Kurzbeschreibung für die Oberfläche, z. B. "Mehndi-Bogen · Doppellinie · Perlen" */
 export function describe(design) {

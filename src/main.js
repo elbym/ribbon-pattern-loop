@@ -1,6 +1,7 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed } from './engine/index.js';
+import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, PARTS, cleanKit, kitFrom, cleanParts, featherVariant, createRng } from './engine/index.js';
 import { createEditor } from './editor.js';
+import { createKit, controls, refill } from './kit.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,11 +20,54 @@ const DEFAULTS = {
 const optOn = (k) => !!(state.opts & (1 << OPTIONS.findIndex((o) => o.key === k)));
 const optsObj = () => Object.fromEntries(OPTIONS.map((o) => [o.key, optOn(o.key)]));
 
-const state = { ...DEFAULTS, ...readHash(), shapes: loadShapes() };
+const state = { ...DEFAULTS, ...readHash(), shapes: loadShapes(), kit: cleanKit(readJson('b')) };
 if (!state.seed) state.seed = randomSeed();
 if (!STYLES[state.style]) state.style = DEFAULTS.style;
-const seedHistory = [];
+// Band und Einzelfeder haben je eine eigene Nummer, damit Würfeln im einen Reiter den anderen nicht verändert
+const feather = readFeather();
+let mode = new URLSearchParams(location.hash.slice(1)).get('t') === 'feder' ? 'feder' : 'band';
+const active = () => (mode === 'feder' ? feather : state);
+const histories = { band: [], feder: [] };
+/** Merkt den Stand für „Zurück“: Nummer und eigener Aufbau, beim Band auch der Stil. */
+const pushState = () => {
+  const s = active();
+  const snap = mode === 'feder' ? { seed: s.seed, parts: s.parts } : { seed: s.seed, style: s.style, kit: s.kit };
+  histories[mode].push(structuredClone(snap));
+  if (histories[mode].length > 50) histories[mode].shift();
+};
 let current = null;
+
+// --- Reiter Band / Einzelfeder ------------------------------------------------
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function showMode() {
+  for (const t of tabs) {
+    const on = t.dataset.mode === mode;
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+  }
+  $('panelBand').hidden = mode !== 'band';
+  $('panelFeather').hidden = mode !== 'feder';
+  $('bandHint').hidden = mode !== 'band';
+  $('preview').classList.toggle('tall', mode === 'feder');
+  $('preview').classList.remove('zoom');
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => {
+    mode = t.dataset.mode;
+    dragging = false;
+    showMode();
+    update();
+    resetKit();
+  });
+  t.addEventListener('keydown', (e) => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    next.focus();
+    next.click();
+  });
+});
 
 // --- Stil-Chips ------------------------------------------------------------
 const styleOrder = ['mehndi', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
@@ -33,8 +77,11 @@ for (const key of styleOrder) {
   b.textContent = STYLES[key].label;
   b.dataset.style = key;
   b.addEventListener('click', () => {
+    pushState();
     state.style = key;
+    state.kit = null;
     update();
+    kit.reset();
   });
   $('styles').append(b);
 }
@@ -51,6 +98,7 @@ OPTIONS.forEach((o, i) => {
     state.opts ^= 1 << i;
     $('optHint').textContent = `${o.label}: ${o.hint}`;
     update();
+    kit.draw();
   });
   $('opts').append(b);
 });
@@ -59,6 +107,7 @@ $('optsRandom').addEventListener('click', () => {
   state.opts = (Math.floor(Math.random() * 256) | 1) & 0xff;
   $('optHint').textContent = '';
   update();
+  kit.draw();
 });
 
 // --- Form-Editor -------------------------------------------------------------
@@ -125,10 +174,12 @@ $('edFind').addEventListener('click', () => {
       const seed = randomSeed();
       const d = compose({ seed, style, complexity: state.complexity / 100, symmetric: state.symmetric, organic });
       if (formsIn(d).includes(openForm)) {
-        seedHistory.push(state.seed);
+        pushState();
         state.seed = seed;
         state.style = style;
+        state.kit = null;
         update();
+        kit.reset();
         return;
       }
     }
@@ -157,6 +208,7 @@ const bind = (id, key, parse = Number) => {
     if (Number.isFinite(v) && v > 0) {
       state[key] = v;
       update();
+      if (key === 'complexity') kit.draw();
     }
   });
 };
@@ -169,32 +221,86 @@ $('symmetric').checked = state.symmetric;
 $('symmetric').addEventListener('change', (e) => {
   state.symmetric = e.target.checked;
   update();
+  kit.draw();
 });
 
-$('seed').value = state.seed;
+/** Neues Muster aus einer Nummer: ersetzt auch einen eigenen Aufbau (mit „Zurück“ wieder da). */
+function newSeed(seed) {
+  pushState();
+  Object.assign(active(), mode === 'feder' ? { seed, parts: null } : { seed, kit: null });
+  update();
+  resetKit();
+}
+const resetKit = () => (mode === 'feder' ? drawFeatherKit() : kit.reset());
+
 $('seed').addEventListener('change', (e) => {
   const v = parseInt(e.target.value, 10);
   if (v > 0) {
-    seedHistory.push(state.seed);
-    state.seed = v;
-    update();
+    newSeed(v);
   }
 });
 
 $('dice').addEventListener('click', () => {
-  seedHistory.push(state.seed);
-  if (seedHistory.length > 50) seedHistory.shift();
-  state.seed = randomSeed();
-  update();
+  newSeed(randomSeed());
 });
 $('back').addEventListener('click', () => {
-  if (!seedHistory.length) return;
-  state.seed = seedHistory.pop();
+  if (!histories[mode].length) return;
+  Object.assign(active(), histories[mode].pop());
   update();
+  resetKit();
 });
 
+// Regler der Einzelfeder: Element-ID = f + Schlüssel (fLength, fCurve, …)
+const fId = (k) => 'f' + k[0].toUpperCase() + k.slice(1);
+const fUnit = { length: ' mm', stroke: ' mm' };
+for (const [k, r] of Object.entries(FEATHER_PARAMS)) {
+  const el = $(fId(k));
+  el.min = r.min;
+  el.max = r.max;
+  el.value = feather[k];
+  el.addEventListener('input', () => {
+    feather[k] = Number(el.value);
+    scheduleUpdate();
+  });
+}
+for (const k of ['dotwork', 'pearls']) {
+  $(fId(k)).checked = feather[k];
+  $(fId(k)).addEventListener('change', (e) => {
+    feather[k] = e.target.checked;
+    update();
+  });
+}
+
+// --- Baukasten --------------------------------------------------------------
+// Erste Änderung macht aus dem gewürfelten Muster einen eigenen Aufbau (state.kit).
+// Ein Reglerzug ist EIN Schritt für „Zurück“: dragging merkt, dass der Stand schon gesichert ist.
+let dragging = false;
+function step(change, done) {
+  if (!dragging) pushState();
+  dragging = !done;
+  change();
+  if (done) update();
+  else scheduleUpdate();
+}
+const kit = createKit($('kit'), {
+  kit: () => state.kit || kitFrom(current.design),
+  opt: optOn,
+  edit: (fn, done) =>
+    step(() => {
+      state.kit ||= kitFrom(current.design);
+      fn(state.kit);
+    }, done),
+});
+
+const featherParts = () => feather.parts || cleanParts('peacock', featherVariant(createRng(feather.seed)));
+function drawFeatherKit() {
+  refill($('fKit'), controls(PARTS.peacock, featherParts(), (k, v, done) => {
+    step(() => (feather.parts = { ...featherParts(), [k]: v }), done);
+  }, 'fp'));
+}
+
 // --- Export ----------------------------------------------------------------
-const fileName = () => `bandmuster-${state.style}-${state.seed}.svg`;
+const fileName = () => mode === 'feder' ? `pfauenfeder-${feather.seed}.svg` : `bandmuster-${state.style}-${state.seed}.svg`;
 const exportSvg = () => '<?xml version="1.0" encoding="UTF-8"?>\n' + current.svg;
 
 // In einem Claude-Artifact laufen Downloads über die "downloads"-Fähigkeit,
@@ -244,6 +350,29 @@ $('preview').addEventListener('click', () => $('preview').classList.toggle('zoom
 
 // --- Rendern ---------------------------------------------------------------
 function update() {
+  if (mode === 'feder') updateFeather();
+  else updateBand();
+  $('seed').value = active().seed;
+  $('back').disabled = !histories[mode].length;
+  writeHash();
+}
+
+/** Vorschau: feste mm-Angaben entfernen, damit die Grafik die Fläche füllt */
+function showSvg() {
+  $('preview').innerHTML = current.svg.replace(/ width="[^"]+mm" height="[^"]+mm"/, ' width="100%"');
+}
+
+function updateFeather() {
+  current = renderFeather(feather);
+  showSvg();
+  $('desc').textContent = 'Einzelne Pfauenfeder';
+  $('dims').textContent = `${current.width.toFixed(1)} × ${current.height.toFixed(1)} mm`;
+  for (const k of Object.keys(FEATHER_PARAMS)) {
+    $(fId(k) + 'Out').textContent = (k === 'stroke' ? feather[k].toFixed(2) : feather[k]) + (fUnit[k] || ' %');
+  }
+}
+
+function updateBand() {
   current = generate({
     seed: state.seed,
     style: state.style,
@@ -254,16 +383,18 @@ function update() {
     strokeWidth: state.stroke,
     opts: optsObj(),
     shapes: state.shapes,
+    kit: state.kit,
   });
-  // Vorschau: feste mm-Angaben entfernen, damit die Grafik die Breite füllt
-  $('preview').innerHTML = current.svg.replace(/ width="[^"]+mm" height="[^"]+mm"/, ' width="100%"');
+  $('kitHint').textContent = state.kit
+    ? 'Eigener Aufbau. „Neu würfeln“ oder ein anderer Stil ersetzt ihn, mit ← kommt er zurück.'
+    : 'Zeile antippen, um sie zu ändern. Das gewürfelte Muster ist nur der Startpunkt.';
+  $('complexityField').hidden = !!state.kit;
+  showSvg();
   $('desc').textContent = describe(current.design);
   $('dims').textContent = `${Math.round(current.width)} × ${current.height.toFixed(1)} mm`;
-  $('seed').value = state.seed;
   $('repeatsOut').textContent = `${state.repeats}×`;
   $('complexityOut').textContent = `${Math.round(state.complexity)} %`;
   $('strokeOut').textContent = `${state.stroke.toFixed(2)} mm`;
-  $('back').disabled = !seedHistory.length;
   document.querySelectorAll('.chip[data-style]').forEach((c) => c.classList.toggle('on', c.dataset.style === state.style));
   const used = formsIn(current.design);
   document.querySelectorAll('.chip.form').forEach((c) => {
@@ -282,7 +413,6 @@ function update() {
     c.classList.toggle('on', on);
     c.setAttribute('aria-pressed', on);
   });
-  writeHash();
 }
 
 // --- Zustand im URL-Hash (Link teilen = gleiches Muster) -------------------
@@ -292,8 +422,37 @@ function writeHash() {
       s: state.seed, st: state.style, r: state.repeats, c: Math.round(state.complexity),
       w: state.stroke, m: state.symmetric ? 1 : 0, l: state.length, o: state.opts,
     });
+    // Feder-Werte mit Präfix f; t = aktiver Reiter
+    p.set('t', mode);
+    for (const k of ['seed', ...Object.keys(FEATHER_PARAMS)]) p.set('f' + k, feather[k]);
+    p.set('fo', (feather.dotwork ? 1 : 0) | (feather.pearls ? 2 : 0));
+    if (state.kit) p.set('b', packJson(state.kit));
+    if (feather.parts) p.set('fb', packJson(feather.parts));
     window.history.replaceState(null, '', '#' + p.toString());
   } catch { /* in eingebetteten Ansichten evtl. nicht erlaubt */ }
+}
+// Eigener Aufbau im Link: JSON als base64url. Gelesenes läuft immer durch cleanKit / cleanParts.
+function packJson(o) {
+  return btoa(JSON.stringify(o)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+function readJson(key) {
+  try {
+    return JSON.parse(atob(new URLSearchParams(location.hash.slice(1)).get(key).replaceAll('-', '+').replaceAll('_', '/')));
+  } catch {
+    return null; // fehlt oder beschädigt
+  }
+}
+function readFeather() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const o = { seed: parseInt(p.get('fseed'), 10) };
+  if (!(o.seed > 0)) o.seed = randomSeed();
+  for (const [k, r] of Object.entries(FEATHER_PARAMS)) {
+    const v = p.has('f' + k) ? Number(p.get('f' + k)) : NaN;
+    o[k] = Number.isFinite(v) ? Math.max(r.min, Math.min(r.max, v)) : r.def;
+  }
+  const bits = p.has('fo') ? Number(p.get('fo')) : 1;
+  const parts = readJson('fb');
+  return { ...o, parts: parts && cleanParts('peacock', parts), dotwork: !!(bits & 1), pearls: !!(bits & 2) };
 }
 function readHash() {
   try {
@@ -310,4 +469,8 @@ function readHash() {
   }
 }
 
+showMode();
+updateBand(); // der Baukasten braucht immer ein aktuelles Band
+kit.draw();
+drawFeatherKit();
 update();

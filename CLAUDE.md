@@ -17,6 +17,7 @@ npm run dev              # Entwicklungsserver (auch im WLAN erreichbar, fürs Ha
 npm run build            # dist/index.html – EINE Datei, JS+CSS eingebettet
 npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rsvg-convert da ist)
                          # Argumente: [stil] [anzahl] [startSeed] [optionen]; je Seed 3 Varianten
+npm run render -- feder 4 1      # Einzelfedern
 ```
 
 Es gibt **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
@@ -33,6 +34,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   geom.js          Konturen als Punktlisten, Abtasten, Abstände, Dotwork-Streuung (stipple)
   motifs.js        Grundformen (eine Kachel je Motiv) + Trennlinien
   knot.js          Keltische Knoten (Flechtband auf diagonalem Raster), als Motiv `knot` eingebunden
+  feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
+  kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -40,6 +43,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   index.js         öffentliche Schnittstelle; generate() = compose() + render()
 index.html         Markup der Oberfläche (IDs werden in main.js angesprochen)
 src/main.js        Oberfläche, Regler, Export
+src/kit.js         Baukasten-Oberfläche (Zeilenliste, Motivauswahl, Regler aus PARTS)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
@@ -111,12 +115,33 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Rhythmus: Wechselvariante behält n und P, nur die Bruchstellen ändern sich.
 - `variant(rng, c, role)` bekommt die Rolle: Füllzeilen sind einreihig (n = 1, Kordel).
 
+### Baukasten (`engine/kit.js`, `src/kit.js`)
+- Das gewürfelte Muster ist nur der Startpunkt. Die erste Änderung kopiert es nach `state.kit` (`kitFrom`); ab dann
+  bestimmt das Kit den Aufbau (`applyKit`). `kit = null` heißt: Muster kommt allein aus der Nummer.
+- `kit.rows` ist die Grundfolge **vor** dem Spiegeln (`design.base`); `mirrorRows` spiegelt an der letzten Zeile.
+- `PARTS` beschreibt jeden Wert aus `variant()` (bool / pick / num / seed). Daraus entstehen Regler und Prüfung.
+  Grenzen müssen alle Werte umfassen, die `variant()` würfeln kann.
+- **Sicherheit:** Kit und Feder-Bausteine kommen aus dem URL-Hash (`b`, `fb`) und landen per `innerHTML` in der Seite.
+  Immer durch `cleanKit` / `cleanParts` schicken, nie direkt übernehmen.
+- Schieberegler dürfen die Liste beim Ziehen nicht neu aufbauen (`done = false`). Ein Zug = ein Schritt für „Zurück“.
+
+### Pfauenfeder (`feather.js`)
+- `drawFeather()` ist die einzige Geometrie; Band-Kachel und Einzelfeder unterscheiden sich nur in Maßen und Grenzen.
+- Mindestabstand: Äste wachsen schrittweise und enden, bevor sie einem anderen Ast näher als `gap` kommen
+  (`spacingGrid`, nie unter Linie + 0,3 mm). Deshalb bestimmt die **Reihenfolge** der Äste, welche lang werden.
+- Aussparung im schwarzen Kern: ein Pfad mit `fill-rule="evenodd"`, keine weiße Fläche.
+- Reiter „Einzelfeder“ (main.js): eigener Zustand `feather` mit eigener Nummer und eigenem Zurück-Verlauf
+  (`active()`, `histories`). `current.design` gibt es dort nicht. Im Hash: `t=feder` und Werte mit Präfix `f`.
+- Neuer Feder-Regler: Eintrag in `FEATHER_PARAMS` und `<input id="f…">` + `<output id="f…Out">` in `index.html`;
+  Grenzen, Anbindung und Hash kommen aus `FEATHER_PARAMS`.
+
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.
    Für Begleitlinien `ctx.echoGap` beachten und in `ECHO_MOTIFS` aufnehmen, für Dotwork `regions` liefern,
    Innendetails mit `ctx.thin()` umschließen, für Zwickel einen Eintrag in `GUSSET_BOX`.
 2. In `styles.js` bei passenden Stilen gewichten (organische Formen unter `organic`).
-3. `npm run render -- mehndi 4 1 all` und die PNGs in `out/` ansehen (4. Argument: Optionen, kommagetrennt oder `all`).
+3. In `PARTS` (kit.js) alle Felder aus `variant()` beschreiben, sonst fehlt das Motiv im Baukasten.
+4. `npm run render -- mehndi 4 1 all` und die PNGs in `out/` ansehen (4. Argument: Optionen, kommagetrennt oder `all`).
 
 ### Neuen Stil hinzufügen
 Eintrag in `STYLES` (styles.js) **und** in `styleOrder` (main.js), sonst fehlt der Knopf in der Oberfläche.
@@ -129,21 +154,15 @@ Eintrag in `STYLES` (styles.js) **und** in `styleOrder` (main.js), sonst fehlt d
 - Export enthält in `<desc>` alle Parameter (Seed, Stil, …), damit ein Muster reproduzierbar ist.
 
 ## Bedienkonzept
-Bewusst **wenige Regler**: Stil, Ornament-Schalter, Neu würfeln (+ Zurück, Seed-Nr.), Dichte, Verspieltheit,
+Grundansicht bewusst schlicht, Details erst nach Antippen einer Zeile im **Baukasten**. Außerdem: Stil, Ornament-Schalter, Neu würfeln (+ Zurück, Seed-Nr.), Dichte, Verspieltheit,
 Linienstärke, Spiegeln, Länge in mm. Standard-Optionen: Strichstärken, Begleitlinien, Organisch, Zwickel.
 
 **Weitere Steuerparameter dürfen später gerne als zusätzliche Slider aufgenommen werden.** Dafür am besten
 einen einklappbaren Bereich „Feineinstellungen“ anlegen, damit die Grundansicht schlicht bleibt.
 Kandidaten (intern teils schon als Zufallswerte vorhanden):
-- Höhe des Hauptmotivs (heute `aspect` aus Zufallsbereich in compose.js)
-- Anzahl Füllzeilen (heute aus Verspieltheit abgeleitet)
-- Füllanteil schwarz/Kontur (Bias statt Zufall pro Zeile)
-- Anzahl Blütenblätter / Strahlen im Fächer
-- Verschachtelungstiefe der Mehndi-Bögen
 - Abstand/Größe der Zierpunkte, Dotwork-Dichte
-- Abstand der Begleitlinie, Art erzwingen (Linie / Punkte)
-- Größe des Mittelstücks, Art des Anhängers
-- Trennlinien-Art erzwingen (Linie / Doppellinie / Balken)
+- Abstand der Begleitlinie
+- Größe des Mittelstücks
 - feste Bandhöhe in mm (heute ergibt sich die Höhe aus Länge und Dichte)
 - einzelne Zeilen sperren und nur den Rest neu würfeln
 

@@ -1,0 +1,234 @@
+// Baukasten: beschreibt alle Bestandteile eines Bandes als einstellbare Daten.
+//
+// Ein "kit" ist ein selbst zusammengestellter Aufbau: { rows, medallion: { kind, pendant } }.
+// `rows` ist die Grundfolge vor dem Spiegeln. Startpunkt ist meist ein gewürfeltes Design (kitFrom).
+//
+// cleanKit() ist die Prüfstelle für alles, was von außen kommt (URL-Hash): Nur bekannte Schlüssel und
+// Werte überleben, Zahlen werden begrenzt. Danach darf der Inhalt ungeprüft ins SVG.
+
+import { createRng } from './rng.js';
+import { MOTIFS, SEPARATORS, separatorHeight, drawSeparator } from './motifs.js';
+import { n } from './svg.js';
+
+const bool = (label, def = false) => ({ type: 'bool', label, def });
+const pick = (label, options, def = Object.keys(options)[0]) => ({ type: 'pick', label, options, def });
+const num = (label, min, max, step, def) => ({ type: 'num', label, min, max, step, def });
+
+const CENTER = { drop: 'Tropfen', fan: 'Fächer', dot: 'Punkt' };
+
+/** Einstellbare Teile je Motiv. Schlüssel = Felder aus variant() des Motivs. */
+export const PARTS = {
+  scallop: {
+    center: pick('Mitte', { none: 'leer', ...CENTER }),
+    inner: bool('Innerer Bogen'),
+    dots: bool('Punkte außen'),
+    edgeDrop: bool('Tropfen zwischen den Bögen'),
+    filled: bool('Schwarz gefüllt'),
+  },
+  arch: {
+    shape: pick('Bogenform', { onion: 'Zwiebel', pointed: 'spitz', round: 'rund' }),
+    nest: num('Innere Bögen', 1, 5, 1, 2),
+    center: pick('Mitte', CENTER),
+    filledInner: bool('Innerster Bogen schwarz'),
+    finial: bool('Tropfen auf der Spitze'),
+    edgeDot: bool('Punkt zwischen den Bögen'),
+  },
+  fan: {
+    petals: num('Blätter', 3, 15, 1, 7),
+    petalStyle: pick('Blattform', { leaf: 'Blatt', drop: 'Tropfen', line: 'Strahl' }),
+    filledPetals: bool('Blätter schwarz'),
+    core: pick('Kern', { solid: 'schwarz', rings: 'Ringe', dot: 'Punkt' }),
+    rim: bool('Randbogen'),
+    tipDots: bool('Punkte an den Spitzen'),
+    edgeDrop: bool('Tropfen dazwischen'),
+  },
+  drops: {
+    size: num('Dicke', 0.4, 1.3, 0.05, 0.7),
+    filled: bool('Schwarz gefüllt'),
+    innerDot: bool('Punkt innen'),
+    pointIn: bool('Am Stiel hängend'),
+    alt: bool('Kleine Tropfen dazwischen'),
+  },
+  dots: {
+    r: num('Punktgröße', 0.1, 0.42, 0.01, 0.26),
+    ring: bool('Als Ring'),
+    alt: bool('Kleine Punkte dazwischen'),
+  },
+  beads: { kind: pick('Form', { circle: 'Ringe', oval: 'Ovale', u: 'Schlaufen', ufill: 'Schlaufen schwarz' }) },
+  ladder: { kind: pick('Form', { line: 'Striche', bar: 'Balken' }) },
+  zigzag: { kind: pick('Form', { fill: 'schwarz', outline: 'Kontur', chevron: 'doppelt', dot: 'mit Punkt' }) },
+  lattice: { dots: bool('Punkte außen'), sideDots: bool('Punkte oben und unten') },
+  spiral: { turns: num('Windungen', 0.8, 3, 0.1, 1.6), endDot: bool('Punkt in der Mitte') },
+  meander: { tail: bool('Langer Haken') },
+  steps: { n: num('Stufen', 2, 6, 1, 3), filled: bool('Schwarz gefüllt'), inner: bool('Innere Form') },
+  sunburst: {
+    rays: num('Strahlen', 5, 21, 1, 9),
+    arcs: num('Bögen', 1, 3, 1, 1),
+    alt: bool('Strahlen lang/kurz'),
+  },
+  diamonds: { filled: bool('Schwarz gefüllt'), inner: bool('Innere Raute'), edgeDot: bool('Punkt dazwischen') },
+  paisley: {
+    mirror: bool('Gespiegelt'),
+    inner: pick('Füllung', { nest: 'verschachtelt', drop: 'Tropfen' }),
+    nest2: bool('Dritte Kontur'),
+    filledCore: bool('Tropfen schwarz'),
+  },
+  lotus: {
+    filledOuter: bool('Äußere Blätter schwarz'),
+    veins: bool('Blattadern'),
+    bowl: bool('Schale unten'),
+    dots: bool('Punkte'),
+  },
+  vine: { filledLeaves: bool('Blätter schwarz'), curls: bool('Ranken-Spiralen'), berries: bool('Beeren') },
+  leaves: { filled: bool('Schwarz gefüllt'), stem: bool('Mit Stiel') },
+  knot: {
+    n: num('Reihen', 1, 3, 1, 1),
+    P: pick('Länge des Knotens', { 2: 'sehr kurz', 4: 'kurz', 6: 'mittel', 8: 'lang' }, '4'),
+    style: pick('Band', { ribbon: 'Band', ribbon2: 'Band mit Mittellinie', line: 'Einzelstrang' }),
+  },
+  peacock: {
+    band: pick('Äußerer Ring', { rays: 'Strahlen', pearls: 'Perlen', scales: 'Schuppen', none: 'leer' }),
+    core: pick('Kern', { heart: 'Herz', drop: 'Tropfen' }),
+    hole: bool('Lichtpunkt im Kern'),
+    coreSize: num('Kerngröße', 0.2, 0.46, 0.01, 0.36),
+    ring: num('Lage des Rings', 0.6, 0.85, 0.01, 0.72),
+    tip: num('Auge unten spitz', 0, 0.75, 0.01, 0.45),
+    tall: num('Auge gestreckt', 1, 1.8, 0.01, 1.35),
+    angle: num('Abspreizen der Äste', 0.5, 1.2, 0.01, 0.85),
+    bend: num('Krümmung der Äste', 0, 0.9, 0.01, 0.4),
+    ragged: num('Unregelmäßigkeit', 0, 0.4, 0.01, 0.1),
+    bare: num('Freier Kiel', 0.03, 0.6, 0.01, 0.13),
+    quill: num('Dicke des Kiels', 0.5, 2.5, 0.05, 1),
+    sway: num('S-Schwung', -0.8, 0.8, 0.01, 0),
+    seed: { type: 'seed', label: 'Astverlauf', def: 1 },
+  },
+};
+
+/** Knoten: Kreuzungen eines Viertels, die einzeln aufgebrochen werden können (Rest wird gespiegelt). */
+export function knotNodes(p) {
+  const out = [];
+  for (let b = 1; b <= p.n; b++) for (let a = 0; a <= p.P / 2; a++) if ((a + b) % 2 === 0) out.push([a, b]);
+  return out;
+}
+export function setKnotBreak(p, a, b, type) {
+  for (const aa of [a, (p.P - a) % p.P])
+    for (const bb of [b, 2 * p.n - b]) {
+      if (type === 'h' || type === 'v') p.breaks[`${aa},${bb}`] = type;
+      else delete p.breaks[`${aa},${bb}`];
+    }
+}
+
+/** Einstellungen jeder Motivzeile. */
+export const ROW_PARTS = {
+  aspect: num('Höhe', 0.2, 3, 0.05, 1),
+  m: num('Wiederholungen je Kachel', 1, 8, 1, 1),
+  line: num('Linienstärke der Zeile', 0.5, 2, 0.05, 1),
+  shift: num('Seitlich versetzt', 0, 0.95, 0.05, 0),
+  dir: pick('Richtung', { up: 'nach oben', down: 'nach unten' }),
+};
+export const SEP_PARTS = {
+  kind: pick('Art', Object.fromEntries(Object.entries(SEPARATORS).map(([k, s]) => [k, s.label]))),
+  size: num('Höhe', 0.5, 5, 0.1, 1),
+};
+export const FX_PARTS = {
+  echoStyle: pick('Begleitlinie', { line: 'Linie', dots: 'Punkte', none: 'keine' }),
+  gusset: pick('Zwickel', { drop: 'Tropfen', sprig: 'Zweig', dots: 'Punkte', none: 'keine' }),
+};
+export const MEDALLION_PARTS = {
+  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus' }),
+  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', none: 'keiner' }),
+};
+
+const obj = (v) => (v && typeof v === 'object' ? v : {});
+
+function cleanValue(def, v) {
+  if (def.type === 'bool') return typeof v === 'boolean' ? v : def.def;
+  if (def.type === 'pick') return Object.hasOwn(def.options, String(v)) ? String(v) : def.def;
+  if (def.type === 'seed') return Number.isInteger(v) && v > 0 && v < 1e9 ? v : def.def;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return def.def;
+  const c = Math.max(def.min, Math.min(def.max, v));
+  return def.step === 1 ? Math.round(c) : +c.toFixed(4);
+}
+const cleanAll = (defs, raw) => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, cleanValue(d, obj(raw)[k])]));
+
+/** Parameter eines Motivs prüfen und fehlende ergänzen. */
+export function cleanParts(motif, raw) {
+  const p = cleanAll(PARTS[motif], raw);
+  if (motif === 'knot') {
+    p.P = p.n > 1 ? Math.max(4, +p.P) : +p.P;
+    p.breaks = {};
+    const br = obj(obj(raw).breaks);
+    for (const [a, b] of knotNodes(p)) {
+      const t = Object.hasOwn(br, `${a},${b}`) ? br[`${a},${b}`] : null;
+      setKnotBreak(p, a, b, t);
+    }
+  }
+  return p;
+}
+
+function cleanRow(raw) {
+  const r = obj(raw);
+  if (r.type === 'sep') return { type: 'sep', ...cleanAll(SEP_PARTS, r) };
+  if (r.type !== 'motif' || typeof r.motif !== 'string' || !Object.hasOwn(PARTS, r.motif)) return null;
+  const fx = obj(r.fx);
+  const row = {
+    type: 'motif',
+    motif: r.motif,
+    role: ['main', 'filler', 'fringe'].includes(r.role) ? r.role : 'filler',
+    ...cleanAll(ROW_PARTS, r),
+    p: cleanParts(r.motif, r.p),
+    fx: { ...cleanAll(FX_PARTS, fx), alt: cleanParts(r.motif, fx.alt) },
+  };
+  const M = MOTIFS[r.motif];
+  if (M.aspectFor) row.aspect = M.aspectFor(row.p);
+  return row;
+}
+
+/** Größte Zahl an Zeilen im Baukasten. */
+export const MAX_ROWS = 20;
+
+/** Prüft einen Aufbau. Gibt null zurück, wenn nichts Brauchbares übrig bleibt. */
+export function cleanKit(raw) {
+  const rows = Array.isArray(raw?.rows) ? raw.rows.slice(0, MAX_ROWS).map(cleanRow).filter(Boolean) : [];
+  return rows.some((r) => r.type === 'motif') ? { rows, medallion: cleanAll(MEDALLION_PARTS, raw.medallion) } : null;
+}
+
+/** Gewürfeltes Design -> bearbeitbarer Aufbau (Kopie). */
+export const kitFrom = (design) =>
+  cleanKit({
+    rows: design.base,
+    medallion: { kind: design.medallion.kind || (design.organic ? 'lotus' : 'fan'), pendant: design.medallion.pendant },
+  });
+
+/** Neue Motivzeile mit fester Grundvariante (bei jedem Aufruf gleich) bzw. gewürfelt, wenn seed angegeben ist. */
+export function newRow(motif, { role = 'filler', m, dir = 'up', seed = 3, complexity = 0.6 } = {}) {
+  const M = MOTIFS[motif];
+  const rng = createRng(seed);
+  const [lo, hi] = role === 'main' ? M.aspect.main : M.aspect.small;
+  return cleanRow({
+    type: 'motif', motif, role, dir, m: m ?? (role === 'main' ? 1 : (M.fillerM || [2])[0]), aspect: (lo + hi) / 2,
+    p: M.variant(rng, complexity, role), fx: { alt: M.variant(rng, complexity, role) },
+  });
+}
+export const newSep = (kind = 'single') => cleanRow({ type: 'sep', kind });
+
+export const rowLabel = (r) => (r.type === 'sep' ? SEPARATORS[r.kind].label : MOTIFS[r.motif].label);
+
+/** Kleines Vorschaubild einer Zeile bzw. eines Motivs. */
+export function thumb(row) {
+  const w = 20;
+  let h;
+  let s;
+  if (row.type === 'sep') {
+    h = 8;
+    const sh = separatorHeight(row.kind, 0.7, w, row.size);
+    s = `<g transform="translate(0 ${n((h - sh) / 2)})">${drawSeparator(row.kind, w, sh, 0.7)}</g>`;
+  } else {
+    h = w * row.aspect;
+    const ctx = { sw: 0.7, thinW: 0.4, thin: (x) => (x ? `<g stroke-width="0.4">${x}</g>` : x), echoGap: 0, echoStyle: 'line', dotwork: false, shapes: {} };
+    const t = MOTIFS[row.motif].draw(w, h, row.p, ctx);
+    s = t.body + (t.edge ? t.edge + `<g transform="translate(${w} 0)">${t.edge}</g>` : '');
+    if (row.dir === 'down') s = `<g transform="translate(0 ${n(h)}) scale(1 -1)">${s}</g>`;
+  }
+  return `<svg viewBox="-1 -1 ${w + 2} ${n(h + 2)}" aria-hidden="true"><g fill="none" stroke="#000" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">${s}</g></svg>`;
+}

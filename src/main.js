@@ -70,7 +70,7 @@ tabs.forEach((t, i) => {
 });
 
 // --- Stil-Chips ------------------------------------------------------------
-const styleOrder = ['mehndi', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
+const styleOrder = ['mehndi', 'lace', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
 for (const key of styleOrder) {
   const b = document.createElement('button');
   b.className = 'chip';

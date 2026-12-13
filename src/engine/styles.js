@@ -67,6 +67,18 @@ STYLES.mixed = {
   organic: { main: merge(0, 'main'), filler: merge(0, 'filler'), fringe: merge(0, 'fringe') },
 };
 
+// Spitze: Linie, Halb-Mandalas daran, darunter Punktgirlanden (Aufbau fest, siehe compose.js).
+// Absichtlich NACH "Gemischt" eingetragen, damit die Seeds von "Gemischt" gleich bleiben.
+STYLES.lace = {
+  label: 'Spitze',
+  layout: 'lace',
+  main: { mandala: 6, scallop: 1, fan: 1 },
+  filler: { dots: 1 },
+  fringe: { swag: 1 },
+  seps: { single: 4, double: 2, thick: 1 },
+  organic: { main: { lotus: 2 } },
+};
+
 /** Motiv-Pool einer Rolle, mit organischen Formen wenn gewünscht. */
 export function pool(st, role, organic) {
   if (!organic || !st.organic?.[role]) return st[role];

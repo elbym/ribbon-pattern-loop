@@ -102,6 +102,23 @@ export const PARTS = {
     sway: num('S-Schwung', -0.8, 0.8, 0.01, 0),
     seed: { type: 'seed', label: 'Astverlauf', def: 1 },
   },
+  mandala: {
+    petals: num('Blätter innen', 2, 8, 1, 5),
+    layers: num('Blattkränze', 1, 2, 1, 1),
+    lobes: num('Bögen am Rand', 5, 17, 1, 9),
+    rim: pick('Rand', { lobes: 'Bögen', double: 'doppelt', dots: 'mit Punkten' }),
+    core: pick('Kern', { heart: 'Spitzbogen', disc: 'schwarz', ring: 'Ringe' }),
+    rays: bool('Strahlen in den Blättern'),
+    gap: pick('Zwischen den Blüten', { lens: 'Linse', curl: 'Linse mit Ranken', dot: 'Punkte', none: 'nichts' }),
+  },
+  swag: {
+    shape: pick('Form', { round: 'Bogen', pointed: 'Spitzbogen', v: 'V' }),
+    rows: num('Punktreihen', 1, 2, 1, 1),
+    sizes: pick('Punktgrößen', { accent: 'mit großen Punkten', even: 'gleich', grow: 'zur Mitte größer' }),
+    inner: pick('Innen', { trio: 'drei Tropfen', drop: 'Tropfen', lens: 'Linse', none: 'leer' }),
+    filled: bool('Tropfen schwarz'),
+    edgeDot: bool('Punkt zwischen den Girlanden'),
+  },
 };
 
 /** Bausteine der Einzelfeder in den Looks fließend, Ornament und Locken (Felder aus plumeVariant). */

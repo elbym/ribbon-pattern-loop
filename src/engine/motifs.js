@@ -29,6 +29,7 @@ import { n, path, circle, line, poly, g, dropPath, dropCtrl, halfDisc, halfArc, 
 import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample } from './geom.js';
 import { KNOT } from './knot.js';
 import { PEACOCK } from './feather.js';
+import { MANDALA, SWAG } from './lace.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
@@ -680,6 +681,8 @@ export const MOTIFS = {
 
 MOTIFS.knot = KNOT; // Keltische Knoten (eigene Datei knot.js)
 MOTIFS.peacock = PEACOCK; // Pfauenfeder (eigene Datei feather.js)
+MOTIFS.mandala = MANDALA; // Halb-Mandala fürs Spitzenband (lace.js)
+MOTIFS.swag = SWAG; // Punktgirlande (lace.js)
 
 // ---------------------------------------------------------------------------
 // Zwickel: Zierelemente in den Lücken zwischen zwei Hauptmotiven (Option "Zwickel").

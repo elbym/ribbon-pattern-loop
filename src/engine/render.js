@@ -16,7 +16,7 @@ export const OPTIONS = [
   { key: 'offset', label: 'Versatz', hint: 'Zeilen um eine halbe Kachel verschoben' },
 ];
 
-export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock']);
+export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock', 'mandala']);
 
 /**
  * @param {object} design         Ergebnis von compose()
@@ -40,6 +40,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   let maxY = 0;
   let motifIdx = 0;
   let firstMedallionX = null;
+  let lastMed = null;
 
   const makeCtx = (rowSw, size) => ({
     sw: rowSw,
@@ -103,15 +104,19 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       med = { cx, R: even ? w * 0.97 : w * 1.47 };
     }
 
+    // Punktgirlanden unter einem Mittelstück bleiben dort frei
+    const under = row.motif === 'swag' && lastMed;
+    if (med) lastMed = med;
+
     let tiles = '';
     for (let i = -1; i <= reps; i++) {
       const x = i * tw + off;
       let content = '';
       const tileVisible = x + tw > 0 && x < L - 1e-6;
-      const skipTile = med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98;
+      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) < under.R * 0.98);
       if (tileVisible && !skipTile) content += ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
       const edgeVisible = x >= -1e-6 && x <= L + 1e-6;
-      const skipEdge = med && Math.abs(x - med.cx) < med.R * 0.9;
+      const skipEdge = (med && Math.abs(x - med.cx) < med.R * 0.9) || (under && Math.abs(x - under.cx) < under.R * 0.9);
       if (edge && edgeVisible && !skipEdge) content += edge;
       if (content) tiles += `<g transform="translate(${n(x)} 0)">${content}</g>`;
     }

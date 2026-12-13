@@ -46,6 +46,8 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
   };
   const sep = () => ({ type: 'sep', kind: rng.weighted(st.seps) });
 
+  if (st.layout === 'lace') return lace();
+
   const half = [];
   const main = motifRow('main', 1);
   half.push(main, sep());
@@ -74,13 +76,30 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     }
   }
 
-  const medallion = {
-    fan: { ...MOTIFS.fan.variant(fx, Math.max(c, 0.6)), rim: true },
-    lotus: MOTIFS.lotus.variant(fx, c),
-    pendant: fx.pick(['drops', 'chain', 'tassel']),
-  };
+  return finish(half, rows);
 
-  return { seed, style, complexity: c, symmetric, organic, base: half, rows, medallion };
+  // Spitzenband: Linie, Halb-Mandalas daran, darunter Punktgirlanden.
+  // Gerichtet aufgebaut (Linie oben), gespiegelt liegt die Linie in der Mitte.
+  function lace() {
+    const line = sep();
+    const main = motifRow('main', 1, 'up');
+    const swag = motifRow('fringe', 1, 'up');
+    const extra = c > 0.6 && rng.chance(0.5) ? [motifRow('filler', 0, 'up'), { type: 'sep', kind: 'single' }] : [];
+    const half = [swag, main, ...extra, line]; // Spiegelachse = Linie
+    const rows = symmetric
+      ? mirrorRows(half)
+      : half.slice().reverse().map((r) => (r.type === 'motif' ? { ...r, dir: 'down' } : r));
+    return finish(symmetric ? half : rows, rows);
+  }
+
+  function finish(base, rows) {
+    const medallion = {
+      fan: { ...MOTIFS.fan.variant(fx, Math.max(c, 0.6)), rim: true },
+      lotus: MOTIFS.lotus.variant(fx, c),
+      pendant: fx.pick(['drops', 'chain', 'tassel']),
+    };
+    return { seed, style, complexity: c, symmetric, organic, base, rows, medallion };
+  }
 }
 
 /** Spiegelt eine Zeilenfolge an ihrer letzten Zeile (die Achse kommt nur einmal vor). */

@@ -34,6 +34,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   geom.js          Konturen als Punktlisten, Abtasten, Abstände, Dotwork-Streuung (stipple)
   motifs.js        Grundformen (eine Kachel je Motiv) + Trennlinien
   knot.js          Keltische Knoten (Flechtband auf diagonalem Raster), als Motiv `knot` eingebunden
+  lace.js          Spitzenband: Motive `mandala` (Halb-Mandala) und `swag` (Punktgirlande)
   feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
   kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
   plume.js         Einzelfeder in den Looks fließend, Ornament, Locken (`drawPlume`)
@@ -125,6 +126,15 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - **Sicherheit:** Kit und Feder-Bausteine kommen aus dem URL-Hash (`b`, `fb`) und landen per `innerHTML` in der Seite.
   Immer durch `cleanKit` / `cleanParts` schicken, nie direkt übernehmen.
 - Schieberegler dürfen die Liste beim Ziehen nicht neu aufbauen (`done = false`). Ein Zug = ein Schritt für „Zurück“.
+
+### Spitzenband (`lace.js`, Stil „Spitze“)
+- Aufbau fest (`layout: 'lace'` in styles.js → `lace()` in compose.js): Linie, Halb-Mandalas daran, darunter
+  Punktgirlanden. Gespiegelt liegt die Linie in der Mitte. Stil steht absichtlich **nach** `mixed` in `STYLES`,
+  damit „Gemischt“ seine Seeds behält.
+- Mandala: Blattkränze als Wellenlinien r(θ); äußere Kränze werden nur gezeichnet, wo sie über die Hüllkurve
+  der inneren hinausragen (`visibleRuns`). Der Anhänger zwischen zwei Blüten ist `edge` und ragt in die Girlandenzeile.
+- Girlande und Mandala haben beide m = 1, damit jede Girlande unter einer Blüte sitzt („Versatz“ bricht das bewusst).
+- Mittelstück: Girlandenzeilen nach der Hauptzeile bleiben unter dem Mittelstück frei (render.js, `under`).
 
 ### Pfauenfeder (`feather.js`)
 - `drawFeather()` zeichnet die Band-Kachel und den Look „Klassisch“ der Einzelfeder.

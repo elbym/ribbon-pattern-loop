@@ -1,4 +1,8 @@
-# CLAUDE.md – Bandmuster-Generator
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Bandmuster-Generator
 
 Generator für geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik) als **Tattoo-Vorlage**.
 Ausgabe: Schwarz-Weiß-SVG mit echten Maßen in Millimetern. Bedienung am Handy und am Desktop.
@@ -12,7 +16,13 @@ npm install
 npm run dev              # Entwicklungsserver (auch im WLAN erreichbar, fürs Handy)
 npm run build            # dist/index.html – EINE Datei, JS+CSS eingebettet
 npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rsvg-convert da ist)
+                         # Argumente: [stil] [anzahl] [startSeed] [optionen]; je Seed 3 Varianten
 ```
+
+Es gibt **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
+(läuft auch ohne `npm install`): vor der Änderung rendern, `out/` wegkopieren, danach erneut rendern und mit
+`diff -r` vergleichen. Einmal ohne Optionen und einmal mit `all` prüfen. Das Skript nutzt immer Länge 200, Dichte 8
+und keine eigenen Formen; Form-Editor, andere Dichten und die Oberfläche mit `npm run dev` prüfen.
 
 ## Aufbau
 
@@ -27,6 +37,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
   shapes.js        bearbeitbare Grundformen (FORMS) für den Form-Editor
+  index.js         öffentliche Schnittstelle; generate() = compose() + render()
+index.html         Markup der Oberfläche (IDs werden in main.js angesprochen)
 src/main.js        Oberfläche, Regler, Export
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle
@@ -43,6 +55,12 @@ scripts/render.js  Beispielbilder für visuelle Kontrolle
   deshalb bleibt das Muster gleich, wenn man an diesen Reglern dreht. **Diese Trennung beibehalten.**
 - Die Reihenfolge der `rng`-Aufrufe in `compose()` bestimmt das Ergebnis. Änderungen dort verändern alle
   bisherigen Seed-Nummern; das ist okay, aber bewusst entscheiden.
+
+### Zustand der Oberfläche (`main.js`)
+- Jede Änderung geht über `state` → `update()`: rendert das ganze Band neu und schreibt den URL-Hash.
+- Der Hash enthält alle Regler, aber **nicht** die eigenen Formen (`state.shapes`, nur `localStorage`).
+  Ein geteilter Link zeigt deshalb die Standardformen bzw. die eigenen Formen des Empfängers.
+- Neuer Regler: `DEFAULTS`, `bind()`, `writeHash()`/`readHash()` und `update()` ergänzen, dazu das Markup in `index.html`.
 
 ### Ornament-Optionen (Schalter „Ornament“ in der Oberfläche)
 Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in `OPTIONS` (render.js).
@@ -64,6 +82,8 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Rhythmus bei ungerader Dichte: an der Naht stehen zwei gleiche Varianten nebeneinander. Bei Armbändern
   gerade Dichte empfehlen.
 - Mittelstück und Anhänger vergrößern die Bandhöhe (viewBox wird über minY/maxY berechnet).
+- Neue Option: in `OPTIONS` nur **hinten anhängen** (sonst ändern sich alte Links). Außerdem anpassen: `ALL` in
+  `scripts/render.js` und die feste 8-Bit-Maske bei `optsRandom` in `main.js`.
 
 ### Form-Editor („Formen anpassen“)
 - Bearbeitbar: Mehndi-Bogen (`ARCH_PRESETS` + tipH/baseW), Paisley (`PAISLEY_DEFAULT`, Bauch fest),
@@ -97,6 +117,10 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
    Innendetails mit `ctx.thin()` umschließen, für Zwickel einen Eintrag in `GUSSET_BOX`.
 2. In `styles.js` bei passenden Stilen gewichten (organische Formen unter `organic`).
 3. `npm run render -- mehndi 4 1 all` und die PNGs in `out/` ansehen (4. Argument: Optionen, kommagetrennt oder `all`).
+
+### Neuen Stil hinzufügen
+Eintrag in `STYLES` (styles.js) **und** in `styleOrder` (main.js), sonst fehlt der Knopf in der Oberfläche.
+„Gemischt“ (`mixed`) wird aus allen Stilen zusammengelegt: neue Stile und Gewichte ändern dort auch bestehende Seeds.
 
 ## Tattoo-Anforderungen (nicht verletzen)
 - Nur Schwarz (`#000`), keine Grautöne, keine Verläufe, kein weißer Strich auf Schwarz.

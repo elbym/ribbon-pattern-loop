@@ -1,0 +1,126 @@
+:root {
+  color-scheme: light;
+  --ink: #16141a;
+  --paper: #fbfaf7;
+  --bg: #ecebe6;
+  --muted: #6d6a72;
+  --line: #d9d6cf;
+  --accent: #4b3bb3; /* Schablonen-Violett */
+  --accent-soft: #e7e3fb;
+  --radius: 14px;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; color: inherit; }
+
+.app {
+  display: grid;
+  grid-template-areas: 'top' 'stage' 'panel';
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.top { grid-area: top; display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; }
+.top h1 { font-size: 1.15rem; letter-spacing: 0.02em; margin: 0; font-weight: 700; }
+.dims { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; }
+
+/* Vorschau bleibt auf dem Handy oben sichtbar, während man die Regler bedient */
+.stage {
+  grid-area: stage;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  padding-bottom: 6px;
+}
+.paper {
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 14px 10px;
+  box-shadow: 0 1px 0 var(--line), 0 6px 24px -14px rgba(0, 0, 0, 0.35);
+  max-height: 42vh;
+  overflow: auto;
+}
+.paper svg { display: block; height: auto; }
+.paper { cursor: zoom-in; }
+.paper.zoom { cursor: zoom-out; }
+.paper.zoom svg { width: 260%; }
+.desc { margin: 8px 4px 0; font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
+
+.panel {
+  grid-area: panel;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: grid;
+  gap: 18px;
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.seedrow { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.seed { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
+.seed input { width: 6.5em; padding: 10px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-variant-numeric: tabular-nums; }
+
+.btn {
+  border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 600; cursor: pointer;
+  min-height: 46px; touch-action: manipulation;
+}
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary:active { transform: translateY(1px); }
+.btn.ghost { background: var(--accent-soft); color: var(--accent); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+
+.field { display: grid; gap: 8px; }
+.label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.92rem; }
+.label output { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  font-size: 0.9rem;
+}
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
+
+.two { grid-template-columns: 1fr; gap: 12px; }
+.toggle { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; cursor: pointer; }
+.toggle input { width: 22px; height: 22px; accent-color: var(--accent); }
+.len { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; font-weight: 600; }
+.len input { width: 6em; padding: 10px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+
+.export { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hint { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+
+/* Desktop: Regler links, Vorschau rechts */
+@media (min-width: 900px) {
+  .app {
+    grid-template-columns: 340px 1fr;
+    grid-template-areas: 'top top' 'panel stage';
+    padding: 24px;
+    gap: 20px;
+  }
+  .stage { top: 24px; align-self: start; }
+  .paper { max-height: calc(100vh - 120px); padding: 28px 24px; }
+  .two { grid-template-columns: 1fr; }
+}
+.tap { opacity: .7; }
+
+/* Dunkles Design: Umgebung dunkel, Papier bleibt hell (Schablone = Schwarz auf Weiß) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #1b1a1f; --panel: #26242b; color-scheme: dark; } }
+:root[data-theme=dark] { --bg: #1b1a1f; --panel: #26242b; color-scheme: dark; }
+:root { --panel: var(--paper); }
+.panel { background: var(--panel); color: light-dark(var(--ink), #ecebf0); }
+.top h1 { color: light-dark(var(--ink), #ecebf0); }
+.chip { background: light-dark(#fff, #312f37); }
+.chip.on { background: light-dark(var(--ink), #ecebf0); color: light-dark(#fff, var(--ink)); }
+.seed input, .len input { background: light-dark(#fff, #312f37); }
+.btn.ghost { background: light-dark(var(--accent-soft), #35305a); color: light-dark(var(--accent), #cfc8ff); }
+.paper { color: var(--ink); }

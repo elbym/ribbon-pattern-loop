@@ -1,0 +1,24 @@
+// Rendert Beispielbänder als SVG (und PNG, falls rsvg-convert installiert ist).
+// Aufruf: npm run render -- [stil] [anzahl] [startSeed]
+//   z. B. npm run render -- mehndi 6 100
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { generate, describe } from '../src/engine/index.js';
+
+const [style = 'mixed', count = '6', start = '1'] = process.argv.slice(2);
+mkdirSync('out', { recursive: true });
+
+for (let i = 0; i < +count; i++) {
+  const seed = +start + i;
+  for (const [cx, sym] of [[0.3, false], [0.8, false], [0.6, true]]) {
+    const { svg, design, height } = generate({
+      seed, style, complexity: cx, symmetric: sym, length: 200, repeats: 7, strokeWidth: 0.5,
+    });
+    const name = `out/${style}-${seed}-c${cx}${sym ? '-sym' : ''}`;
+    writeFileSync(`${name}.svg`, svg);
+    try {
+      execSync(`rsvg-convert -d 150 -p 150 -b white ${name}.svg -o ${name}.png`);
+    } catch { /* kein rsvg-convert */ }
+    console.log(name, `${height.toFixed(1)}mm`, describe(design));
+  }
+}

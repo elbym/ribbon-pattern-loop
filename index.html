@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Bandmuster-Generator</title>
+  <meta name="claude:search" content="Generator für geometrische Ornamentbänder als Tattoo-Vorlage. Man wählt einen Stil wie Mehndi, Art déco, Geometrisch oder Antik, würfelt neue Varianten und regelt Dichte, Verspieltheit und Linienstärke. Schwarze Linienornamente auf hellem Papier mit SVG-Export in Millimetern, ähnlich einem Bordüren- oder Armband-Tattoo-Generator." />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <h1>Bandmuster</h1>
+      <span class="dims" id="dims">–</span>
+    </header>
+
+    <section class="stage">
+      <div class="paper" id="preview" aria-live="polite"></div>
+      <p class="desc"><span id="desc"></span> <span class="tap">· Antippen zum Zoomen</span></p>
+    </section>
+
+    <section class="panel">
+      <div class="seedrow">
+        <button class="btn ghost" id="back" title="Vorheriges Muster" aria-label="Vorheriges Muster">←</button>
+        <button class="btn primary" id="dice">Neu würfeln</button>
+        <label class="seed">Nr.<input id="seed" type="number" inputmode="numeric" min="1" /></label>
+      </div>
+
+      <div class="field">
+        <span class="label">Stil</span>
+        <div class="chips" id="styles"></div>
+      </div>
+
+      <label class="field">
+        <span class="label">Dichte <output id="repeatsOut"></output></span>
+        <input type="range" id="repeats" min="3" max="24" step="1" />
+      </label>
+
+      <label class="field">
+        <span class="label">Verspieltheit <output id="complexityOut"></output></span>
+        <input type="range" id="complexity" min="0" max="100" step="1" />
+      </label>
+
+      <label class="field">
+        <span class="label">Linienstärke <output id="strokeOut"></output></span>
+        <input type="range" id="stroke" min="0.2" max="1.5" step="0.05" />
+      </label>
+
+      <div class="field two">
+        <label class="toggle"><input type="checkbox" id="symmetric" /><span>Spiegeln (oben = unten)</span></label>
+        <label class="len">Länge <input type="number" id="length" min="20" max="1000" step="5" inputmode="numeric" /> mm</label>
+      </div>
+
+      <div class="export">
+        <button class="btn primary" id="download">SVG herunterladen</button>
+        <button class="btn ghost" id="copy">SVG kopieren</button>
+      </div>
+      <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</p>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

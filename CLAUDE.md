@@ -182,6 +182,8 @@ Kandidaten (intern teils schon als Zufallswerte vorhanden):
 6. Form-Editor erweitern: Lotus-Anordnung, Fächer, Bogenkante; Anfasser direkt im Band; Undo.
 
 ## Hinweise
+- Jeder Push auf `main` veröffentlicht die App über `.github/workflows/pages.yml`:
+  https://elbym.github.io/ribbon-pattern-loop/
 - Die Vorlage-Bilder des Nutzers stammen von Stock-Seiten – nur als Inspiration, nichts 1:1 nachbauen.
 - `dist/index.html` läuft auch als Claude-Artifact; dort gehen Downloads über `claude.use("downloads")`,
   sonst über einen Blob-Link (siehe main.js).

@@ -84,6 +84,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     if (opts.rhythm && row.role === 'main' && row.fx?.alt) {
       let alt = row.fx.alt;
       if (row.motif === 'paisley') alt = { ...row.p, mirror: !row.p.mirror };
+      if (row.motif === 'knot') alt = { ...alt, n: row.p.n, P: row.p.P }; // gleiches Raster, andere Bruchstellen
       const B = M.draw(tw, h, alt, ctx);
       bodyB = B.body + dotsFor(B.regions, ctx, seedBase + 5000);
     }

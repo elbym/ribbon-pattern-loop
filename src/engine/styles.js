@@ -39,6 +39,14 @@ export const STYLES = {
     seps: { double: 3, single: 2, thick: 1 },
     organic: { main: { vine: 4, lotus: 1 }, filler: { leaves: 3, vine: 1 }, fringe: { leaves: 1 } },
   },
+  celtic: {
+    label: 'Keltisch',
+    main: { knot: 8 },
+    filler: { knot: 4, dots: 1, beads: 1 },
+    fringe: { knot: 2, dots: 1 },
+    seps: { single: 3, double: 3 },
+    organic: { main: { vine: 1 }, filler: { leaves: 1 } },
+  },
 };
 
 // "Gemischt" = alle Stile zusammengelegt

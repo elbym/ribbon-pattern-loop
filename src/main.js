@@ -26,7 +26,7 @@ const seedHistory = [];
 let current = null;
 
 // --- Stil-Chips ------------------------------------------------------------
-const styleOrder = ['mehndi', 'deco', 'geometric', 'antik', 'mixed'];
+const styleOrder = ['mehndi', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
 for (const key of styleOrder) {
   const b = document.createElement('button');
   b.className = 'chip';

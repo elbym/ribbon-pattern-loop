@@ -1,6 +1,6 @@
 # CLAUDE.md – Bandmuster-Generator
 
-Generator für geometrische Ornamentbänder (Mehndi, Art déco, Geometrisch, Antik) als **Tattoo-Vorlage**.
+Generator für geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik) als **Tattoo-Vorlage**.
 Ausgabe: Schwarz-Weiß-SVG mit echten Maßen in Millimetern. Bedienung am Handy und am Desktop.
 
 Projektsprache: Deutsch (UI-Texte, Kommentare, Commit-Messages).
@@ -22,6 +22,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   svg.js           SVG-Helfer (Pfade, Tropfen, Blatt, Halbkreis)
   geom.js          Konturen als Punktlisten, Abtasten, Abstände, Dotwork-Streuung (stipple)
   motifs.js        Grundformen (eine Kachel je Motiv) + Trennlinien
+  knot.js          Keltische Knoten (Flechtband auf diagonalem Raster), als Motiv `knot` eingebunden
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -75,6 +76,21 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   (shapes.js) und eine `SPECS`-Beschreibung (draw/apply) in editor.js.
 - Export: eigene Formen stehen als JSON in `<desc>` (formen=…).
 
+### Keltische Knoten (`knot.js`, Stil „Keltisch“)
+- Diagonales Raster: Knotenpunkte (a, b) mit a + b gerade, b = 0 … 2n. Rand = Abprall, innen Kreuzung oder
+  Bruchstelle ('h' waagerechte / 'v' senkrechte Wand). Kachel = Periode von P Spalten (P gerade) → nahtlos.
+- Über/Unter: an Kreuzung (a, b) liegt der „/“-Strang oben, wenn a gerade ist. Ergibt immer sauberes
+  Wechselspiel, auch mit Bruchstellen und über Kachelgrenzen hinweg. Nicht ändern ohne Grund.
+- Bruchstellen werden links/rechts und oben/unten gespiegelt gewürfelt (klassische Symmetrie).
+  Alle Kreuzungen gebrochen (= lose Ringe) wird verworfen.
+- Seitenverhältnis kommt aus dem Raster: `aspectFor(p) = 2n / P` (compose.js ruft das auf).
+- Darstellung: `ribbon` (Band mit zwei Konturen), `ribbon2` (mit dünner Mittellinie), `line` (Einzelstrang).
+  Zu kleine Bänder fallen automatisch auf `line` zurück (Innenraum < 0,8 mm würde zulaufen).
+- Unten liegende Stränge werden an der Kreuzung um Bandbreite + Lücke unterbrochen (keine weißen Flächen nötig).
+- Spalte a = 0 wird als `edge` gezeichnet (auch am Bandende vorhanden).
+- Rhythmus: Wechselvariante behält n und P, nur die Bruchstellen ändern sich.
+- `variant(rng, c, role)` bekommt die Rolle: Füllzeilen sind einreihig (n = 1, Kordel).
+
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.
    Für Begleitlinien `ctx.echoGap` beachten und in `ECHO_MOTIFS` aufnehmen, für Dotwork `regions` liefern,
@@ -110,8 +126,8 @@ Kandidaten (intern teils schon als Zufallswerte vorhanden):
 ## Geplante Ausbaustufen
 1. **Feineinstellungen** (Slider oben).
 2. **Kreis-Modus**: Band auf einen Ring legen → Mandala-Ring. Kacheln polar transformieren.
-3. **Keltische Knoten**: eigener Generator (Flechtband auf Raster mit Über-/Unter-Kreuzungen und Bruchstellen),
-   nicht über das Kachelsystem lösbar.
+3. **Keltische Knoten erweitern**: Spiralen und Tierornamente, Ecken/Abschlüsse für nicht umlaufende Bänder,
+   Bruchstellen im Form-Editor per Antippen setzen. (Grundgenerator ist umgesetzt, siehe oben.)
 4. **Konturen-Export**: Striche in geschlossene Flächen umwandeln (für Schneideplotter/Stencil-Software,
    z. B. mit paper.js oder clipper). Heute exportieren Linien als `stroke`.
 5. Presets als JSON speichern/laden (inkl. eigener Formen).

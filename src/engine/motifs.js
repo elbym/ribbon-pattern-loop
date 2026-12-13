@@ -27,6 +27,7 @@
 
 import { n, path, circle, line, poly, g, dropPath, dropCtrl, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
 import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample } from './geom.js';
+import { KNOT } from './knot.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
@@ -675,6 +676,8 @@ export const MOTIFS = {
     },
   },
 };
+
+MOTIFS.knot = KNOT; // Keltische Knoten (eigene Datei knot.js)
 
 // ---------------------------------------------------------------------------
 // Zwickel: Zierelemente in den Lücken zwischen zwei Hauptmotiven (Option "Zwickel").

@@ -34,10 +34,11 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     const M = MOTIFS[key];
     if (!m) m = rng.int(...(M.fillerM || [2, 4])); // 0 = Wiederholungsfaktor aus dem Motiv
     const [lo, hi] = role === 'main' && m === 1 ? M.aspect.main : M.aspect.small;
-    const row = { type: 'motif', motif: key, role, m, dir, aspect: rng.range(lo, hi), p: M.variant(rng, c) };
+    const row = { type: 'motif', motif: key, role, m, dir, aspect: rng.range(lo, hi), p: M.variant(rng, c, role) };
+    if (M.aspectFor) row.aspect = M.aspectFor(row.p); // z. B. Knoten: Seitenverhältnis aus dem Raster
     // Ornament-Werte (eigener Strom, siehe oben). Gespiegelte Zeilen erben sie -> symmetrisch.
     row.fx = {
-      alt: M.variant(fx, c), // zweite Variante für "Rhythmus"
+      alt: M.variant(fx, c, role), // zweite Variante für "Rhythmus"
       echoStyle: fx.chance(0.5) ? 'line' : 'dots',
       gusset: fx.pick(['drop', 'sprig', 'dots']),
     };

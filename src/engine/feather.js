@@ -7,6 +7,7 @@
 // kommen (Punktraster). So laufen auch dichte Federn beim Stechen nicht zu.
 
 import { createRng } from './rng.js';
+import { drawPlume, plumeVariant, LOOKS } from './plume.js';
 import { n, path } from './svg.js';
 import { smoothPath, resample, stipple, pointInPoly } from './geom.js';
 
@@ -380,12 +381,21 @@ export const FEATHER_PARAMS = {
 };
 
 /** Einzelne Feder als eigenständiges SVG in Millimetern. */
-export function renderFeather({ seed, dotwork = true, pearls = false, parts = null, ...o }) {
+export function renderFeather({ seed, look = 'natur', dotwork = true, pearls = false, parts = null, ...o }) {
+  if (!Object.hasOwn(LOOKS, look)) look = 'natur';
   const v = {};
   for (const [k, r] of Object.entries(FEATHER_PARAMS)) v[k] = Number.isFinite(o[k]) ? clamp(o[k], r.min, r.max) : r.def;
-  const p = parts || featherVariant(createRng(seed));
+  const p = parts || lookVariant(look, seed);
   const sw = v.stroke;
   const len = v.length;
+  const info = `Pfauenfeder seed=${seed} look=${look} laenge=${len}mm linie=${sw}mm schwung=${v.curve} breite=${v.width} dichte=${v.density} auge=${v.eye} punkte=${dotwork} perlen=${pearls}${parts ? ' bausteine=' + JSON.stringify(parts) : ''}`;
+  if (look !== 'klassisch') {
+    const f = drawPlume({
+      length: len, rx: len * lerp(0.06, 0.135, v.eye / 100), reach: len * lerp(0.1, 0.36, v.width / 100),
+      curve: (v.curve / 100) * 1.1, sw, gap: (sw + CLEAR) * lerp(2.6, 1, Math.sqrt(v.density / 100)), dotwork,
+    }, p, look);
+    return featherSvg(`${f.lines}</g><g>${f.fills}`, f.bbox, sw, info);
+  }
   const rx = len * lerp(0.05, 0.105, v.eye / 100);
   const barbLen = len * lerp(0.08, 0.34, v.width / 100);
   const L = Math.max(len * 0.5, len - rx * p.tall - barbLen * 0.5);
@@ -394,14 +404,19 @@ export function renderFeather({ seed, dotwork = true, pearls = false, parts = nu
     gap: (sw + CLEAR) * lerp(3.2, 1, v.density / 100), pearls,
   }, p);
   const dots = dotwork ? shade(f.regions, seed + 7, sw) : '';
+  return featherSvg(`${f.fine}<g stroke-width="${n(sw * 1.5)}">${f.bold}</g>${dots}`, f.bbox, sw, info);
+}
+
+/** Gewürfelte Bausteine eines Looks (Startpunkt für den Baukasten). */
+export const lookVariant = (look, seed) =>
+  look === 'klassisch' ? featherVariant(createRng(seed)) : plumeVariant(look, createRng(seed));
+
+function featherSvg(content, [x0, x1, y0, y1], sw, desc) {
   const pad = 1;
-  const [x0, x1, y0, y1] = f.bbox;
   const W = x1 - x0 + 2 * pad;
   const H = y1 - y0 + 2 * pad;
-  const desc = `Pfauenfeder seed=${seed} laenge=${len}mm linie=${sw}mm schwung=${v.curve} breite=${v.width} dichte=${v.density} auge=${v.eye} punkte=${dotwork} perlen=${pearls}${parts ? ' bausteine=' + JSON.stringify(parts) : ''}`;
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}mm" height="${n(H)}mm" viewBox="${n(x0 - pad)} ${n(y0 - pad)} ${n(W)} ${n(H)}">` +
-    `<desc>${desc}</desc><g fill="none" stroke="#000" stroke-width="${n(sw)}" stroke-linecap="round" stroke-linejoin="round">` +
-    `${f.fine}<g stroke-width="${n(sw * 1.5)}">${f.bold}</g>${dots}</g></svg>`;
+    `<desc>${desc}</desc><g fill="none" stroke="#000" stroke-width="${n(sw)}" stroke-linecap="round" stroke-linejoin="round">${content}</g></svg>`;
   return { svg, width: W, height: H };
 }

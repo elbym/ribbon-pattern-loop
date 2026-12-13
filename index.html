@@ -85,6 +85,10 @@
       </div>
 
       <div class="tabpanel" role="tabpanel" id="panelFeather" aria-labelledby="tabFeather" hidden>
+        <div class="field">
+          <span class="label">Look</span>
+          <div class="chips" id="looks"></div>
+        </div>
         <label class="field">
           <span class="label">Länge <output id="fLengthOut"></output></span>
           <input type="range" id="fLength" step="5" />
@@ -113,8 +117,8 @@
           <h2 class="label" id="fKitTitle">Bausteine der Feder</h2>
           <div id="fKit" class="rowedit"></div>
         </section>
-        <label class="toggle"><input type="checkbox" id="fDotwork" /><span>Punktschattierung im Auge</span></label>
-        <label class="toggle"><input type="checkbox" id="fPearls" /><span>Punkte an den Astspitzen</span></label>
+        <label class="toggle"><input type="checkbox" id="fDotwork" /><span>Punktschattierung</span></label>
+        <label class="toggle" id="fPearlsRow"><input type="checkbox" id="fPearls" /><span>Punkte an den Astspitzen</span></label>
       </div>
 
       <div class="export">

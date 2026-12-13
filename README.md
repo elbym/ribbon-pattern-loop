@@ -23,7 +23,8 @@ npm run build    # erzeugt dist/index.html (eine einzige Datei, läuft ohne Serv
 - **Spiegeln**: Band ist oben und unten gleich.
 - **Länge** in mm, z. B. Armumfang. Das Muster schließt dann nahtlos.
 
-Im Reiter **Einzelfeder** entsteht eine einzelne, filigrane Pfauenfeder mit eigener Nummer. Regler: Länge, Schwung
+Im Reiter **Einzelfeder** entsteht eine einzelne, filigrane Pfauenfeder mit eigener Nummer in vier
+Looks: Fließend, Ornament, Locken, Klassisch. Regler: Länge, Schwung
 (Vorzeichen = Richtung), Breite der Fahne, Dichte der Äste, Größe des Auges und Linienstärke.
 
 Zum Drucken der Schablone bei 100 % drucken.

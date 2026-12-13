@@ -36,6 +36,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   knot.js          Keltische Knoten (Flechtband auf diagonalem Raster), als Motiv `knot` eingebunden
   feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
   kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
+  plume.js         Einzelfeder in den Looks fließend, Ornament, Locken (`drawPlume`)
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -126,12 +127,16 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Schieberegler dürfen die Liste beim Ziehen nicht neu aufbauen (`done = false`). Ein Zug = ein Schritt für „Zurück“.
 
 ### Pfauenfeder (`feather.js`)
-- `drawFeather()` ist die einzige Geometrie; Band-Kachel und Einzelfeder unterscheiden sich nur in Maßen und Grenzen.
+- `drawFeather()` zeichnet die Band-Kachel und den Look „Klassisch“ der Einzelfeder.
+- Die anderen Looks (`LOOKS`) zeichnet `drawPlume()` in plume.js. Ein Look ist vor allem ein Satz Startwerte (`plumeVariant`),
+  die Regler stehen in `PLUME_PARTS` (kit.js). Eigene Geometrie hat nur „Locken“ (Strähnen mit Ober- und Unterkante).
+- In plume.js steht alles Gezeichnete im Punktraster `ink`. Neue Elemente erst mit `ink.free()` prüfen, dann eintragen.
 - Mindestabstand: Äste wachsen schrittweise und enden, bevor sie einem anderen Ast näher als `gap` kommen
   (`spacingGrid`, nie unter Linie + 0,3 mm). Deshalb bestimmt die **Reihenfolge** der Äste, welche lang werden.
 - Aussparung im schwarzen Kern: ein Pfad mit `fill-rule="evenodd"`, keine weiße Fläche.
 - Reiter „Einzelfeder“ (main.js): eigener Zustand `feather` mit eigener Nummer und eigenem Zurück-Verlauf
   (`active()`, `histories`). `current.design` gibt es dort nicht. Im Hash: `t=feder` und Werte mit Präfix `f`.
+  Ohne `flook` gilt „Klassisch“ (alte Links).
 - Neuer Feder-Regler: Eintrag in `FEATHER_PARAMS` und `<input id="f…">` + `<output id="f…Out">` in `index.html`;
   Grenzen, Anbindung und Hash kommen aus `FEATHER_PARAMS`.
 

@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, PARTS, cleanKit, kitFrom, cleanParts, featherVariant, createRng } from './engine/index.js';
+import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 
@@ -31,7 +31,7 @@ const histories = { band: [], feder: [] };
 /** Merkt den Stand für „Zurück“: Nummer und eigener Aufbau, beim Band auch der Stil. */
 const pushState = () => {
   const s = active();
-  const snap = mode === 'feder' ? { seed: s.seed, parts: s.parts } : { seed: s.seed, style: s.style, kit: s.kit };
+  const snap = mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve } : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
 };
@@ -292,9 +292,28 @@ const kit = createKit($('kit'), {
     }, done),
 });
 
-const featherParts = () => feather.parts || cleanParts('peacock', featherVariant(createRng(feather.seed)));
+for (const [key, label] of Object.entries(LOOKS)) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = label;
+  b.dataset.look = key;
+  b.addEventListener('click', () => {
+    if (key === feather.look) return;
+    pushState();
+    // Ornament steht gerade, die anderen brauchen etwas Schwung
+    const curve = key === 'ornament' ? 0 : feather.curve || FEATHER_PARAMS.curve.def;
+    Object.assign(feather, { look: key, parts: null, curve });
+    update();
+    drawFeatherKit();
+  });
+  $('looks').append(b);
+}
+const featherParts = () => feather.parts || cleanFeather(feather.look, lookVariant(feather.look, feather.seed));
 function drawFeatherKit() {
-  refill($('fKit'), controls(PARTS.peacock, featherParts(), (k, v, done) => {
+  $('fCurve').value = feather.curve;
+  $('fPearlsRow').hidden = feather.look !== 'klassisch';
+  refill($('fKit'), controls(featherPartsOf(feather.look), featherParts(), (k, v, done) => {
     step(() => (feather.parts = { ...featherParts(), [k]: v }), done);
   }, 'fp'));
 }
@@ -365,7 +384,11 @@ function showSvg() {
 function updateFeather() {
   current = renderFeather(feather);
   showSvg();
-  $('desc').textContent = 'Einzelne Pfauenfeder';
+  $('desc').textContent = `Einzelne Pfauenfeder · ${LOOKS[feather.look]}`;
+  document.querySelectorAll('.chip[data-look]').forEach((c) => {
+    c.classList.toggle('on', c.dataset.look === feather.look);
+    c.setAttribute('aria-pressed', c.dataset.look === feather.look);
+  });
   $('dims').textContent = `${current.width.toFixed(1)} × ${current.height.toFixed(1)} mm`;
   for (const k of Object.keys(FEATHER_PARAMS)) {
     $(fId(k) + 'Out').textContent = (k === 'stroke' ? feather[k].toFixed(2) : feather[k]) + (fUnit[k] || ' %');
@@ -425,6 +448,7 @@ function writeHash() {
     // Feder-Werte mit Präfix f; t = aktiver Reiter
     p.set('t', mode);
     for (const k of ['seed', ...Object.keys(FEATHER_PARAMS)]) p.set('f' + k, feather[k]);
+    p.set('flook', feather.look);
     p.set('fo', (feather.dotwork ? 1 : 0) | (feather.pearls ? 2 : 0));
     if (state.kit) p.set('b', packJson(state.kit));
     if (feather.parts) p.set('fb', packJson(feather.parts));
@@ -451,8 +475,11 @@ function readFeather() {
     o[k] = Number.isFinite(v) ? Math.max(r.min, Math.min(r.max, v)) : r.def;
   }
   const bits = p.has('fo') ? Number(p.get('fo')) : 1;
+  // Links von vor den Looks kennen nur die klassische Feder
+  const look = p.get('flook');
+  o.look = look && Object.hasOwn(LOOKS, look) ? look : p.has('fseed') ? 'klassisch' : 'natur';
   const parts = readJson('fb');
-  return { ...o, parts: parts && cleanParts('peacock', parts), dotwork: !!(bits & 1), pearls: !!(bits & 2) };
+  return { ...o, parts: parts && cleanFeather(o.look, parts), dotwork: !!(bits & 1), pearls: !!(bits & 2) };
 }
 function readHash() {
   try {

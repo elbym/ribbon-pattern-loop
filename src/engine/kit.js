@@ -104,6 +104,39 @@ export const PARTS = {
   },
 };
 
+/** Bausteine der Einzelfeder in den Looks fließend, Ornament und Locken (Felder aus plumeVariant). */
+const PLUME_PARTS = {
+  core: pick('Kern', { heart: 'Herz', drop: 'Tropfen', iris: 'Rund' }),
+  coreSize: num('Kerngröße', 0.18, 0.55, 0.01, 0.38),
+  rows: num('Blütenkränze außen', 0, 3, 1, 1),
+  inner: bool('Blütenkranz innen'),
+  petals: num('Blütenblätter', 8, 36, 1, 24),
+  petalShape: pick('Blattform', { round: 'rund', pointed: 'spitz' }),
+  fill: pick('Füllung des Auges', { dots: 'Punkte', lines: 'Linien' }),
+  shade: num('Punktschattierung', 0, 1, 0.05, 0.7),
+  double: bool('Doppelte Kontur mit Zierflamme'),
+  tall: num('Auge gestreckt', 1.2, 2.2, 0.01, 1.6),
+  flame: num('Flammenspitze', 0, 1, 0.01, 0.7),
+  lean: num('Spitze geneigt', -1, 1, 0.01, 0),
+  curl: num('Kringel an den Spitzen', -0.5, 2.5, 0.05, 1),
+  spread: num('Abspreizen der Äste', 0.6, 1.4, 0.01, 1),
+  tuft: num('Äste je Strähne', 1, 10, 1, 5),
+  taper: num('An- und abschwellender Strich', 0, 2, 0.05, 1),
+  ragged: num('Unregelmäßigkeit', 0, 0.5, 0.01, 0.15),
+  tails: bool('Spitzen lösen sich in Punkte auf'),
+  tipDots: bool('Punkte an den Spitzen'),
+  buds: bool('Knospen an den Spitzen'),
+  bare: num('Freier Kiel', 0.02, 0.6, 0.01, 0.1),
+  quill: num('Dicke des Kiels', 0.4, 2.5, 0.05, 1),
+  sway: num('S-Schwung', -0.8, 0.8, 0.01, 0),
+  pendant: pick('Anhänger', { none: 'keiner', chain: 'Perlen', drop: 'Tropfen' }),
+  symmetric: bool('Beide Seiten gleich'),
+  seed: { type: 'seed', label: 'Astverlauf', def: 1 },
+};
+export const featherPartsOf = (look) => (look === 'klassisch' ? PARTS.peacock : PLUME_PARTS);
+/** Prüft die Bausteine einer Einzelfeder (auch aus dem Link). */
+export const cleanFeather = (look, raw) => cleanAll(featherPartsOf(look), raw);
+
 /** Knoten: Kreuzungen eines Viertels, die einzeln aufgebrochen werden können (Rest wird gespiegelt). */
 export function knotNodes(p) {
   const out = [];

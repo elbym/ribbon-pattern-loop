@@ -206,3 +206,4 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 }
 .tile svg { height: 46px; color: #000; }
 :is(.row, .tile, .btn, .chip, [role=tab], select):focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.toggle[hidden] { display: none; }

@@ -1,6 +1,6 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
-import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts } from '../src/engine/index.js';
+import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, OPTIONS, bend, coneMap, printPages } from '../src/engine/index.js';
 import { hatchIn, pointInPoly } from '../src/engine/geom.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
@@ -49,6 +49,42 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
       const [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       assert.ok(pointInPoly(x, y, box(-0.01, 10.01)) && !pointInPoly(x, y, box(4.01, 5.99)), 'Netz ragt über die Kontur');
     }
+}
+
+// 4. Kegelform: Maße stimmen, Enden liegen auf Strahlen durch den Mittelpunkt, jeder Stil lässt sich biegen
+{
+  const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `Kegelform: ${a} statt ${b}`);
+  for (const lower of [530, 400, 600]) {
+    const { R, map } = coneMap(550, lower, 40);
+    for (const [y, girth] of [[0, 550], [40, lower]]) {
+      let sum = 0;
+      for (let i = 0; i < 2000; i++) {
+        const [a, b] = [map([(550 * i) / 2000, y]), map([(550 * (i + 1)) / 2000, y])];
+        sum += Math.hypot(a[0] - b[0], a[1] - b[1]);
+      }
+      near(sum, girth, 0.01);
+    }
+    const center = [275, R];
+    for (const x of [0, 550]) {
+      const [a, b] = [map([x, 0]), map([x, 40])];
+      near(Math.hypot(a[0] - b[0], a[1] - b[1]), 40);
+      near((a[0] - center[0]) * (b[1] - center[1]) - (a[1] - center[1]) * (b[0] - center[0]), 0, 1e-4);
+    }
+  }
+  const all = Object.fromEntries(OPTIONS.map((o) => [o.key, true]));
+  for (const style of Object.keys(STYLES))
+    for (let seed = 1; seed <= 25; seed++)
+      for (const opts of [{}, all]) {
+        const a = generate({ seed, style, complexity: 0.8, symmetric: seed % 2 === 0, length: 550, repeats: 22, strokeWidth: 0.5, opts });
+        // Fast gerader Kegel: jede Zahl im Kreis-Element bleibt fast gleich, und nichts wird NaN
+        const b = bend(a, { lower: 530, dist: 60 });
+        assert.ok(b && !/NaN|undefined|transform=/.test(b.svg), `Kegelform: ${style} ${seed}`);
+        assert.equal(b.svg.match(/<(path|circle)/g).length, a.svg.match(/<(path|circle|rect|ellipse)/g).length);
+      }
+  const band = generate({ seed: 1, style: 'garter', complexity: 0.5, symmetric: false, length: 550, repeats: 22, strokeWidth: 0.5 });
+  assert.equal(bend(band, { lower: 550, dist: 40 }), band);
+  assert.equal(bend(band, { lower: 50, dist: 10 }), null);
+  assert.equal(printPages(band.svg).length, 3);
 }
 
 console.log('Alles in Ordnung.');

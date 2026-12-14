@@ -476,6 +476,8 @@ $('print').addEventListener('click', () => {
   window.print();
 });
 
+$('aboutOpen').addEventListener('click', () => $('about').showModal());
+
 // Vorschau antippen = vergrößern (auf dem Handy seitlich scrollen)
 $('preview').addEventListener('click', () => $('preview').classList.toggle('zoom'));
 

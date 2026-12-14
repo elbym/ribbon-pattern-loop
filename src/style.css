@@ -253,3 +253,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 }
 :is(.fav, .favx, .link):focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .favhint:not(:has(#favHint:not(:empty))) { display: none; }
+
+/* Über-Dialog */
+.top .dims { margin-left: auto; margin-right: 14px; }
+#about {
+  width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 20px; border: 0; border-radius: var(--radius);
+  background: var(--panel); color: light-dark(var(--ink), #ecebf0); font-size: 0.92rem; line-height: 1.5;
+}
+#about::backdrop { background: #0008; }
+#about h2 { margin: 0; font-size: 1.1rem; }
+#about h3 { margin: 16px 0 0; font-size: 0.95rem; }
+#about ul { margin: 6px 0; padding-left: 1.2em; }
+#about a { color: light-dark(var(--accent), #cfc8ff); }
+@media print { #about { display: none; } }

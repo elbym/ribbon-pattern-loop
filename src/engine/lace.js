@@ -13,6 +13,9 @@ import { n, path, circle, line, g, dropPath, halfArc, halfDisc, leafPath } from 
 import { arcPts, cubicPts, quadPts, smoothPath, polyLength } from './geom.js';
 import { archPath, echoDraw } from './motifs.js';
 
+/** Kleinster freier Abstand zwischen Girlandenpunkten in mm, gemessen zwischen den sichtbaren Rändern. */
+export const DOT_GAP = 0.3;
+
 const N = 241; // Abtastpunkte über den Halbkreis
 
 /** Wellenlinie eines Blattkranzes: k Blätter, phase 0.5 = halbe Blätter an den Seiten. */
@@ -176,10 +179,26 @@ export const SWAG = {
     const r = Math.max(sw * 0.7, w * 0.012);
     const out = [];
 
+    // Punkte erben die Kontur (sichtbarer Radius = r + sw / 2). Dazwischen bleibt immer DOT_GAP frei.
+    const placed = [];
+    const free = (x, y, q) => placed.every(([a, b, c]) => Math.hypot(x - a, y - b) >= q + c + sw + DOT_GAP - 1e-6);
+    /** Punktpaar spiegelbildlich setzen (auf der Mitte nur einer); zu enge Punkte entfallen. */
+    const put = (x, y, q) => {
+      const mid = Math.abs(x - cx) < 1e-6;
+      if (!free(x, y, q) || (!mid && 2 * Math.abs(cx - x) < 2 * q + sw + DOT_GAP)) return '';
+      placed.push([x, y, q]);
+      if (mid) return circle(x, y, q);
+      placed.push([2 * cx - x, y, q]);
+      return circle(x, y, q) + circle(2 * cx - x, y, q);
+    };
+
     const chain = (x0c, Hc, rr, big) => {
       const half = swagHalf(p.shape, x0c, cx, h, Hc);
       const Lh = polyLength(half);
-      const k = Math.max(2, Math.round(Lh / (rr * 3.8)));
+      const pair = { even: 2, accent: 2.6, grow: 3.2, shrink: 3.2 }[p.sizes]; // größtes Nachbarpaar (Summe der Radien / rr)
+      const gap = sw + DOT_GAP;
+      const step = Math.max(rr * 3.8, (Math.max(pair, big ? 2.9 : 0) * rr + gap) * 1.03); // 3 % für die Krümmung
+      const k = Math.max(2, Math.floor(Lh / step));
       const dots = [];
       for (let j = 0; j <= k; j++) {
         const s = Lh * (1 - j / k); // j = 0: Scheitel
@@ -189,8 +208,7 @@ export const SWAG = {
         if (p.sizes === 'shrink') q = rr * (0.7 + 0.9 * (j / k)); // außen groß, Scheitel klein
         if (j === 0 && big && p.sizes !== 'shrink') q = Math.max(q, rr * 1.9);
         const [x, y] = at(half, s);
-        dots.push(circle(x, y, q));
-        if (j) dots.push(circle(2 * cx - x, y, q));
+        dots.push(put(x, y, q));
       }
       return dots.join('');
     };

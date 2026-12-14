@@ -1,6 +1,7 @@
 // Vorschau auf der Haut: legt das gerade Band auf ein Foto (feste Bilder oder eigenes). Geometrie: engine/limb.js.
 // Eigene Fotos bleiben im Browser: kein Hochladen, kein Speichern.
 import { limb } from './engine/index.js';
+import { pointInPoly } from './engine/geom.js';
 import oberschenkel from './photos/oberschenkel.jpg';
 import oberarm from './photos/oberarm.jpg';
 import unterarm from './photos/unterarm.jpg';
@@ -16,7 +17,54 @@ const PLACES = {
   wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[288, 468], [590, 468], [300, 668], [615, 668]] },
 };
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
+const GLOSS = 70; // Vorgabe für den Regler „Glanz“ in %
 const MAX = 1600; // größte Kantenlänge eigener Fotos in Bildpunkten
+
+const smoothstep = (a, b, v) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Glanzkarte: Deckkraft = wie stark die Haut dort glänzt. Zwei Anteile: große helle Flächen (Streiflicht) und kleine
+ * Glanzpunkte (heller als ihre Umgebung). „Hell“ richtet sich nach der Haut zwischen den vier Punkten, nicht nach dem Hintergrund.
+ */
+function glossMap(image, [a1, a2, b1, b2]) {
+  const { width: w, height: h } = image;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  const read = () => {
+    const d = g.getImageData(0, 0, w, h);
+    const lum = new Float32Array(w * h);
+    for (let i = 0; i < lum.length; i++) lum[i] = (0.3 * d.data[4 * i] + 0.59 * d.data[4 * i + 1] + 0.11 * d.data[4 * i + 2]) / 255;
+    return lum;
+  };
+  g.drawImage(image, 0, 0);
+  const sharp = read();
+  // Weichzeichnen durch Verkleinern und Vergrößern (ctx.filter fehlt in älteren Safari-Versionen)
+  const small = document.createElement('canvas');
+  small.width = 48;
+  small.height = Math.max(1, Math.round((48 * h) / w));
+  const s = small.getContext('2d');
+  s.imageSmoothingQuality = 'high';
+  s.drawImage(image, 0, 0, small.width, small.height);
+  g.drawImage(small, 0, 0, w, h);
+  const soft = read();
+
+  const skin = [];
+  for (let y = 0; y < h; y += 5) for (let x = 0; x < w; x += 5) if (pointInPoly(x, y, [a1, a2, b2, b1])) skin.push(soft[y * w + x]);
+  skin.sort((p, q) => p - q);
+  const at = (q) => skin[Math.floor(q * (skin.length - 1))] ?? 1;
+  const lo = at(0.6);
+  const hi = Math.max(at(0.99), lo + 0.12); // gleichmäßig beleuchtete Haut soll kaum „glänzen“
+  const out = g.createImageData(w, h);
+  for (let i = 0; i < sharp.length; i++)
+    out.data[4 * i + 3] = 255 * Math.max(smoothstep(lo, hi, soft[i]) * 0.75, smoothstep(0.05, 0.22, sharp[i] - soft[i]));
+  g.putImageData(out, 0, 0);
+  return canvas;
+}
 
 /**
  * @param {{ onView: (on: boolean) => void, bandFor: (mm: number) => object, setLength: (mm: number) => void }} cb
@@ -89,6 +137,17 @@ export function createSkin({ onView, bandFor, setLength }) {
     ctx.drawImage(image, 0, 0);
     if (tile?.canvas) {
       drawBand(map, turn);
+      // Glanz liegt über der Farbe: dort das Band abschwächen, damit das Foto durchscheint
+      if (view.gloss) {
+        view.glossMap ||= glossMap(image, points);
+        const g = layer.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'destination-out';
+        g.globalAlpha = view.gloss / 100;
+        g.drawImage(view.glossMap, 0, 0);
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 1;
+      }
       // Multiplizieren und leicht abschwächen: Licht und Schatten der Haut bleiben sichtbar
       ctx.globalCompositeOperation = 'multiply';
       ctx.globalAlpha = 0.86;
@@ -136,6 +195,7 @@ export function createSkin({ onView, bandFor, setLength }) {
       $('skinGirth').value = view.girth;
       $('skinTurn').value = view.turn;
       $('skinTilt').value = view.tilt;
+      $('skinGloss').value = view.gloss;
       $('skinPoints').checked = key === 'eigen';
     }
     sync();
@@ -150,6 +210,7 @@ export function createSkin({ onView, bandFor, setLength }) {
     if (!on()) return;
     $('skinTurnOut').textContent = `${view.turn}°`;
     $('skinTiltOut').textContent = `${view.tilt} %`;
+    $('skinGlossOut').textContent = `${view.gloss} %`;
     hint();
     schedule();
   }
@@ -179,7 +240,7 @@ export function createSkin({ onView, bandFor, setLength }) {
         $('skinError').textContent = 'Das Bild konnte nicht geladen werden.';
         return;
       }
-      views[key] = { ...P, image, points: P.points.map((p) => [...p]), turn: 0 };
+      views[key] = { ...P, image, points: P.points.map((p) => [...p]), turn: 0, gloss: GLOSS };
     }
     if (wanted === key) select(key);
   }
@@ -196,7 +257,7 @@ export function createSkin({ onView, bandFor, setLength }) {
       image.getContext('2d').drawImage(bmp, 0, 0, image.width, image.height);
       bmp.close();
       const at = (x, y) => [x * image.width, y * image.height];
-      views.eigen = { girth: views.eigen?.girth ?? length, image, tilt: 10, turn: 0, points: [at(0.3, 0.4), at(0.7, 0.4), at(0.3, 0.65), at(0.7, 0.65)] };
+      views.eigen = { girth: views.eigen?.girth ?? length, image, tilt: 10, turn: 0, gloss: GLOSS, points: [at(0.3, 0.4), at(0.7, 0.4), at(0.3, 0.65), at(0.7, 0.65)] };
       if (wanted === 'eigen') select('eigen');
     } catch {
       $('skinError').textContent = 'Dieses Foto kann der Browser nicht öffnen. Bitte als JPG oder PNG versuchen.';
@@ -222,7 +283,7 @@ export function createSkin({ onView, bandFor, setLength }) {
   });
 
   // --- Bedienung ----------------------------------------------------------------
-  for (const [id, key] of [['skinTurn', 'turn'], ['skinTilt', 'tilt']])
+  for (const [id, key] of [['skinTurn', 'turn'], ['skinTilt', 'tilt'], ['skinGloss', 'gloss']])
     $(id).addEventListener('input', (e) => {
       view[key] = Number(e.target.value);
       sync();
@@ -247,6 +308,11 @@ export function createSkin({ onView, bandFor, setLength }) {
     }
     schedule();
   };
+  /** Nach dem Verschieben gilt andere Haut als Maßstab. Während des Ziehens bleibt die alte Glanzkarte (spart Zeit). */
+  const relight = () => {
+    view.glossMap = null;
+    schedule();
+  };
   /** Ziehen mit Maus, Finger oder Stift; pts() liefert die Punkte, die mitgehen. */
   function draggable(el, pts) {
     let last = null;
@@ -261,7 +327,10 @@ export function createSkin({ onView, bandFor, setLength }) {
       move(pts(), (e.clientX - last[0]) * k, (e.clientY - last[1]) * k);
       last = [e.clientX, e.clientY];
     });
-    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => (last = null));
+    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => {
+      if (last) relight();
+      last = null;
+    });
   }
   draggable(canvas, () => view.points);
   HANDLES.forEach((label, i) => {
@@ -275,6 +344,7 @@ export function createSkin({ onView, bandFor, setLength }) {
       e.preventDefault();
       const s = (e.shiftKey ? 0.03 : 0.005) * view.image.width;
       move([view.points[i]], d[0] * s, d[1] * s);
+      relight();
     });
     $('skinHandles').append(b);
   });

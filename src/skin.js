@@ -11,8 +11,8 @@ const $ = (id) => document.getElementById(id);
 // points: [a1, a2, b1, b2] im Bild (siehe limb.js), vom Körper weg. girth = typischer Umfang in mm (einstellbar)
 const PLACES = {
   oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[207, 292], [660, 30], [290, 398], [712, 146]] },
-  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[256, 469], [296, 169], [456, 508], [486, 214]] },
-  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[261, 361], [236, 212], [506, 303], [486, 213]] },
+  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[241, 315], [691, 315], [302, 562], [693, 562]] },
+  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[290, 248], [614, 248], [272, 630], [572, 630]] },
   wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[288, 468], [590, 468], [300, 668], [615, 668]] },
 };
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];

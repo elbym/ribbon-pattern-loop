@@ -40,7 +40,14 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   let maxY = 0;
   let motifIdx = 0;
   let firstMedallionX = null;
-  let lastMed = null;
+
+  // Mittelstück: ersetzt 2–3 Kacheln der Hauptzeile. Steht vorab fest, damit auch Girlanden VOR der Hauptzeile Platz lassen.
+  let medallion = null;
+  if (opts.center && repeats >= 3 && design.rows.some((r) => r.type === 'motif' && r.role === 'main' && r.m === 1)) {
+    const even = repeats % 2 === 0;
+    const cx = even ? L / 2 : (Math.floor(repeats / 2) + 0.5) * w;
+    medallion = { cx, R: even ? w * 0.97 : w * 1.47 };
+  }
 
   const makeCtx = (rowSw, size) => ({
     sw: rowSw,
@@ -96,24 +103,16 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     const off = ((opts.offset && motifIdx % 2 === 1 ? 0.5 : 0) + (row.shift || 0)) % 1 * tw;
     motifIdx++;
 
-    // Mittelstück: ersetzt 2–3 Kacheln der Hauptzeile
-    let med = null;
-    if (opts.center && row.role === 'main' && row.m === 1 && repeats >= 3) {
-      const even = repeats % 2 === 0;
-      const cx = even ? L / 2 : (Math.floor(repeats / 2) + 0.5) * w;
-      med = { cx, R: even ? w * 0.97 : w * 1.47 };
-    }
-
-    // Punktgirlanden unter einem Mittelstück bleiben dort frei
-    const under = row.motif === 'swag' && lastMed;
-    if (med) lastMed = med;
+    const med = row.role === 'main' && row.m === 1 ? medallion : null;
+    // Punktgirlanden: jede Kachel entfällt, die in das Mittelstück hineinragt
+    const under = !med && row.motif === 'swag' ? medallion : null;
 
     let tiles = '';
     for (let i = -1; i <= reps; i++) {
       const x = i * tw + off;
       let content = '';
       const tileVisible = x + tw > 0 && x < L - 1e-6;
-      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) < under.R * 0.98);
+      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) - tw / 2 < under.R - 1e-6);
       if (tileVisible && !skipTile) content += ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
       const edgeVisible = x >= -1e-6 && x <= L + 1e-6;
       const skipEdge = (med && Math.abs(x - med.cx) < med.R * 0.9) || (under && Math.abs(x - under.cx) < under.R * 0.9);

@@ -43,14 +43,16 @@ const pushState = () => {
 let current = null;
 
 // --- Vorschau auf der Haut -----------------------------------------------------
+/** Dichte für eine andere Länge, bei der die Kacheln (fast) gleich groß bleiben. Obergrenze wie der Regler. */
+const repeatsFor = (mm) => Math.max(3, Math.min(40, Math.round((state.repeats * mm) / state.length)));
 const skin = createSkin({
   onView(on) {
     $('preview').hidden = on;
     $('tap').textContent = on ? '· Band ziehen zum Verschieben' : '· Antippen zum Zoomen';
   },
-  /** Länge übernehmen und die Dichte mitziehen, damit die Kacheln etwa gleich groß bleiben. */
+  bandFor: (mm) => makeBand(mm, repeatsFor(mm)),
   setLength(mm) {
-    state.repeats = Math.max(3, Math.min(24, Math.round((state.repeats * mm) / state.length)));
+    state.repeats = repeatsFor(mm);
     state.length = mm;
     for (const k of ['length', 'repeats']) $(k).value = state[k];
     update();
@@ -473,20 +475,25 @@ function updateFeather() {
   }
 }
 
-function updateBand() {
-  current = generate({
+/** Gerades Band mit den aktuellen Einstellungen, Länge und Dichte wählbar. */
+function makeBand(length, repeats) {
+  return generate({
     seed: state.seed,
     style: state.style,
     complexity: state.complexity / 100,
     symmetric: state.symmetric,
-    length: state.length,
-    repeats: state.repeats,
+    length,
+    repeats,
     strokeWidth: state.stroke,
     opts: optsObj(),
     shapes: state.shapes,
     kit: state.kit,
   });
-  skin.setBand(current); // das gerade Band, die Kegelform ist nur für die Schablone
+}
+
+function updateBand() {
+  current = makeBand(state.length, state.repeats);
+  skin.update(state.length);
   $('presetsField').hidden = state.style !== 'garter';
   $('coneFields').hidden = !state.cone;
   if (state.cone) {

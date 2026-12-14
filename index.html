@@ -44,6 +44,7 @@
       <div class="field" id="skinFields" hidden>
         <span class="label">Auf der Haut</span>
         <p class="opthint" id="skinHint" role="status"></p>
+        <label class="len">Umfang dieser Stelle <input type="number" id="skinGirth" min="50" max="1000" step="5" inputmode="numeric" /> mm</label>
         <button class="btn ghost" id="skinFit" type="button" hidden></button>
         <label class="field">
           <span class="label">Um Arm oder Bein drehen <output id="skinTurnOut"></output></span>
@@ -92,7 +93,7 @@
 
       <label class="field">
         <span class="label">Dichte <output id="repeatsOut"></output></span>
-        <input type="range" id="repeats" min="3" max="24" step="1" />
+        <input type="range" id="repeats" min="3" max="40" step="1" />
       </label>
 
       <label class="field" id="complexityField">

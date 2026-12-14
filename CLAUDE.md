@@ -65,6 +65,7 @@ scripts/render.js  Beispielbilder für visuelle Kontrolle
 - `edge`-Elemente liegen genau auf der Kachelgrenze und werden zusätzlich am Bandende gezeichnet.
 - `compose()` würfelt nur Struktur und Varianten. Länge, Dichte und Linienstärke wirken erst in `render()`,
   deshalb bleibt das Muster gleich, wenn man an diesen Reglern dreht. **Diese Trennung beibehalten.**
+- Ungespiegelte Bänder hängen: Abschluss oben, Hauptmotiv unten mit der Spitze nach unten (`flipRows` in compose.js).
 - Die Reihenfolge der `rng`-Aufrufe in `compose()` bestimmt das Ergebnis. Änderungen dort verändern alle
   bisherigen Seed-Nummern; das ist okay, aber bewusst entscheiden.
 

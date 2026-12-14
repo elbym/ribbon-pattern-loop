@@ -23,3 +23,4 @@ export function generate({ seed, style, complexity, symmetric, length, repeats, 
   if (own) design = applyKit(design, own);
   return { design, ...render(design, { length, repeats, strokeWidth, opts, shapes }) };
 }
+export { limb } from './limb.js';

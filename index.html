@@ -16,7 +16,16 @@
 
     <section class="stage">
       <div class="paper" id="preview" aria-live="polite"></div>
-      <p class="desc"><span id="desc"></span> <span class="tap">· Antippen zum Zoomen</span></p>
+      <div class="paper skin" id="skinStage" hidden>
+        <div class="skinbox">
+          <canvas id="skinCanvas" role="img" aria-label="Band auf dem Foto"></canvas>
+          <div id="skinHandles" hidden></div>
+        </div>
+      </div>
+      <div class="chips views" id="skinViews" role="group" aria-label="Vorschau"></div>
+      <input type="file" id="skinFile" accept="image/*" hidden />
+      <p class="opthint" id="skinError" role="alert"></p>
+      <p class="desc"><span id="desc"></span> <span class="tap" id="tap">· Antippen zum Zoomen</span></p>
     </section>
 
     <section class="panel">
@@ -32,6 +41,21 @@
       </div>
 
       <div class="tabpanel" role="tabpanel" id="panelBand" aria-labelledby="tabBand">
+      <div class="field" id="skinFields" hidden>
+        <span class="label">Auf der Haut</span>
+        <p class="opthint" id="skinHint" role="status"></p>
+        <button class="btn ghost" id="skinFit" type="button" hidden></button>
+        <label class="field">
+          <span class="label">Um Arm oder Bein drehen <output id="skinTurnOut"></output></span>
+          <input type="range" id="skinTurn" min="-180" max="180" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Wölbung <output id="skinTiltOut"></output></span>
+          <input type="range" id="skinTilt" min="-50" max="50" step="1" />
+        </label>
+        <label class="toggle"><input type="checkbox" id="skinPoints" /><span>Punkte zum Anpassen zeigen</span></label>
+      </div>
+
       <section class="field kit" aria-labelledby="kitTitle">
         <h2 class="label" id="kitTitle">Baukasten</h2>
         <p class="opthint" id="kitHint"></p>

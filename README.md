@@ -13,6 +13,15 @@ npm run dev      # öffnet http://localhost:5173 – mit --host auch vom Handy i
 npm run build    # erzeugt dist/index.html (eine einzige Datei, läuft ohne Server)
 ```
 
+## Vorschau auf der Haut
+
+Unter dem Muster lässt sich das Band auf Oberschenkel, Oberarm, Unterarm, Wade oder einem eigenen Foto ansehen. Eigene
+Fotos bleiben im Browser und werden nicht hochgeladen. Die Vorschau ist eine Näherung, die Passform zeigt der Papierausdruck.
+
+Fotos (zugeschnitten, [Unsplash-Lizenz](https://unsplash.com/license)):
+Oberschenkel von [Alora Griffiths](https://unsplash.com/photos/RF8MRFpXPBA), Oberarm von [engin akyurt](https://unsplash.com/photos/Q2rfH3GW39c),
+Unterarm von [Sincerely Media](https://unsplash.com/photos/QyzlAZjm0r0), Wade von [Marcus Kern](https://unsplash.com/photos/iS7eGgyKYJc).
+
 ## Bedienung
 
 - **Neu würfeln**: neue Variante. Die Nummer daneben stellt ein Muster exakt wieder her.

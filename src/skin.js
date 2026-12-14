@@ -1,0 +1,279 @@
+// Vorschau auf der Haut: legt das gerade Band auf ein Foto (feste Bilder oder eigenes). Geometrie: engine/limb.js.
+// Eigene Fotos bleiben im Browser: kein Hochladen, kein Speichern.
+import { limb } from './engine/index.js';
+import oberschenkel from './photos/oberschenkel.jpg';
+import oberarm from './photos/oberarm.jpg';
+import unterarm from './photos/unterarm.jpg';
+import wade from './photos/wade.jpg';
+
+const $ = (id) => document.getElementById(id);
+
+// points: [a1, a2, b1, b2] im Bild (siehe limb.js), vom Körper weg. girth = typischer Umfang in mm
+const PLACES = {
+  oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[376, 223], [813, 223], [433, 480], [797, 480]] },
+  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[256, 469], [296, 169], [456, 508], [486, 214]] },
+  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[261, 361], [236, 212], [506, 303], [486, 213]] },
+  wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[288, 468], [590, 468], [300, 668], [615, 668]] },
+};
+const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
+const MAX = 1600; // größte Kantenlänge eigener Fotos in Bildpunkten
+
+/**
+ * @param {{ onView: (on: boolean) => void, setLength: (mm: number) => void }} cb
+ * @returns {{ setBand: (band) => void, show: (on: boolean) => void }}  setBand bekommt immer das GERADE Band
+ */
+export function createSkin({ onView, setLength }) {
+  const canvas = $('skinCanvas');
+  const ctx = canvas.getContext('2d');
+  const layer = document.createElement('canvas'); // nur das Band, wird danach mit dem Foto multipliziert
+  const views = {}; // je Ansicht: { label, girth, image, points, tilt, turn }
+  let view = null; // null = flaches Muster
+  let enabled = true; // false im Reiter „Einzelfeder“
+  let band = null;
+  let tile = null; // gerastertes Band: { svg, width, canvas, pad }
+  let busy = false;
+  let frame = 0;
+  let wanted = null; // zuletzt angetippte Ansicht: langsam ladende Bilder dürfen sie nicht überholen
+
+  const on = () => enabled && !!view;
+  const schedule = () => {
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      draw();
+    });
+  };
+
+  // --- Zeichnen ---------------------------------------------------------------
+  /** Band als Bild in passender Auflösung. Läuft asynchron; danach wird neu gezeichnet. */
+  async function raster(svg, width) {
+    busy = true;
+    try {
+      const [, y, w, h] = svg.match(/viewBox="0 (\S+) (\S+) (\S+)"/).map(Number);
+      const height = Math.max(1, Math.round((width * h) / w));
+      const img = new Image();
+      img.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/ width="[^"]+mm" height="[^"]+mm"/, ` width="${width}" height="${height}"`));
+      await img.decode();
+      const c = document.createElement('canvas');
+      const pad = Math.ceil(width / 50); // Anfang hinten noch einmal, damit Streifen über die Naht reichen
+      c.width = width + pad;
+      c.height = height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, width, height);
+      g.drawImage(img, width, 0, width, height);
+      tile = { svg, width, canvas: c, y, h };
+    } catch {
+      tile = { svg, width, canvas: null }; // nicht darstellbar: Foto ohne Band statt Endlosschleife
+    }
+    busy = false;
+    schedule();
+  }
+
+  function draw() {
+    if (!on() || !band) return;
+    const { image, points, tilt, turn } = view;
+    if (canvas.width !== image.width || canvas.height !== image.height) {
+      canvas.width = layer.width = image.width;
+      canvas.height = layer.height = image.height;
+    }
+    const map = limb(points, tilt / 100, band.width);
+    const width = Math.round(Math.min(4096, Math.max(400, map.px * band.width)));
+    if (!busy && (tile?.svg !== band.svg || width / tile.width > 1.3 || width / tile.width < 0.6)) raster(band.svg, width);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(image, 0, 0);
+    if (tile?.canvas) {
+      drawBand(map, turn);
+      // Multiplizieren und leicht abschwächen: Licht und Schatten der Haut bleiben sichtbar
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = 0.86;
+      ctx.drawImage(layer, 0, 0);
+    }
+    for (const [i, p] of points.entries()) {
+      const s = $('skinHandles').children[i].style;
+      s.left = `${(p[0] / image.width) * 100}%`;
+      s.top = `${(p[1] / image.height) * 100}%`;
+    }
+  }
+
+  /** Schmale Längsstreifen: jeder ist fast gerade, deshalb reicht je Streifen eine affine Abbildung. */
+  function drawBand(map, turn) {
+    const g = layer.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, layer.width, layer.height);
+    g.imageSmoothingQuality = 'high';
+    const N = 180;
+    const { width: W, canvas: src, y, h } = tile;
+    const sw = W / 2 / N;
+    for (let i = 0; i < N; i++) {
+      const t0 = (i / N - 0.5) * Math.PI;
+      const t1 = t0 + Math.PI / N;
+      const sx = (((t0 / (2 * Math.PI) + 0.5 + turn / 360) % 1) + 1) % 1 * W;
+      const [p, q, r, s] = [map.point(t0, y), map.point(t1, y), map.point(t0, y + h), map.point(t1, y + h)];
+      // Breite aus dem breiteren Ende, sonst klaffen dort Lücken
+      const top = Math.hypot(q[0] - p[0], q[1] - p[1]) >= Math.hypot(s[0] - r[0], s[1] - r[1]);
+      const u = top ? [q[0] - p[0], q[1] - p[1]] : [s[0] - r[0], s[1] - r[1]];
+      g.setTransform(u[0] / sw, u[1] / sw, (r[0] - p[0]) / src.height, (r[1] - p[1]) / src.height, p[0], p[1]);
+      const over = sw * 1.4; // etwas überlappen gegen feine Nähte
+      g.drawImage(src, sx, 0, over, src.height, 0, 0, over, src.height);
+    }
+  }
+
+  // --- Ansicht wählen -----------------------------------------------------------
+  function select(key) {
+    view = key ? views[key] : null;
+    for (const c of $('skinViews').children) {
+      c.classList.toggle('on', c.dataset.view === (key || ''));
+      c.setAttribute('aria-pressed', c.dataset.view === (key || ''));
+    }
+    if (view) {
+      $('skinTurn').value = view.turn;
+      $('skinTilt').value = view.tilt;
+      $('skinPoints').checked = key === 'eigen';
+    }
+    sync();
+  }
+
+  function sync() {
+    $('skinStage').hidden = !on();
+    $('skinFields').hidden = !on();
+    $('skinViews').hidden = !enabled;
+    $('skinHandles').hidden = !$('skinPoints').checked;
+    onView(on());
+    if (!on()) return;
+    $('skinTurnOut').textContent = `${view.turn}°`;
+    $('skinTiltOut').textContent = `${view.tilt} %`;
+    hint();
+    schedule();
+  }
+
+  function hint() {
+    const { girth, label } = view;
+    const off = !!girth && !!band && Math.abs(band.width / girth - 1) > 0.25;
+    $('skinHint').textContent = !girth
+      ? 'Die vier Punkte auf die Ränder von Arm oder Bein ziehen, die oberen beiden auf die Oberkante des Bandes. Die Länge ist der Umfang dort. Dein Foto bleibt auf diesem Gerät.'
+      : off
+        ? `Das Band ist ${Math.round(band.width)} mm lang, hier sind etwa ${girth} mm Umfang üblich (${label}). Die Größe stimmt deshalb nicht.`
+        : 'Näherung: Muskeln und Perspektive werden nicht genau abgebildet.';
+    $('skinFit').hidden = !off;
+    $('skinFit').textContent = `Länge auf ${girth} mm setzen`;
+  }
+
+  async function open(key) {
+    wanted = key;
+    $('skinError').textContent = '';
+    if (key && !views[key]) {
+      const P = PLACES[key];
+      const image = new Image();
+      image.src = P.src;
+      try {
+        await image.decode();
+      } catch {
+        $('skinError').textContent = 'Das Bild konnte nicht geladen werden.';
+        return;
+      }
+      views[key] = { ...P, image, points: P.points.map((p) => [...p]), turn: 0 };
+    }
+    if (wanted === key) select(key);
+  }
+
+  async function openFile(file) {
+    wanted = 'eigen';
+    $('skinError').textContent = '';
+    try {
+      const bmp = await createImageBitmap(file); // berücksichtigt die Drehung aus der Kamera
+      const k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+      const image = document.createElement('canvas');
+      image.width = Math.max(1, Math.round(bmp.width * k));
+      image.height = Math.max(1, Math.round(bmp.height * k));
+      image.getContext('2d').drawImage(bmp, 0, 0, image.width, image.height);
+      bmp.close();
+      const at = (x, y) => [x * image.width, y * image.height];
+      views.eigen = { label: 'Eigenes Foto', image, tilt: 10, turn: 0, points: [at(0.3, 0.4), at(0.7, 0.4), at(0.3, 0.65), at(0.7, 0.65)] };
+      if (wanted === 'eigen') select('eigen');
+    } catch {
+      $('skinError').textContent = 'Dieses Foto kann der Browser nicht öffnen. Bitte als JPG oder PNG versuchen.';
+    }
+  }
+
+  const chip = (key, label, click) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.type = 'button';
+    b.textContent = label;
+    b.dataset.view = key;
+    b.addEventListener('click', click);
+    $('skinViews').append(b);
+  };
+  chip('', 'Muster', () => open(null));
+  // Erneutes Antippen wählt ein anderes Foto
+  chip('eigen', 'Eigenes Foto …', () => (views.eigen && view !== views.eigen ? open('eigen') : $('skinFile').click()));
+  for (const [key, P] of Object.entries(PLACES)) chip(key, P.label, () => open(key));
+  $('skinFile').addEventListener('change', (e) => {
+    if (e.target.files[0]) openFile(e.target.files[0]);
+    e.target.value = ''; // dasselbe Foto darf noch einmal gewählt werden
+  });
+
+  // --- Bedienung ----------------------------------------------------------------
+  for (const [id, key] of [['skinTurn', 'turn'], ['skinTilt', 'tilt']])
+    $(id).addEventListener('input', (e) => {
+      view[key] = Number(e.target.value);
+      sync();
+    });
+  $('skinPoints').addEventListener('change', sync);
+  $('skinFit').addEventListener('click', () => setLength(view.girth));
+
+  /** Verschiebt die Punkte gemeinsam und stoppt am Bildrand, ohne die Form zu verzerren. */
+  const move = (pts, dx, dy) => {
+    const stop = (d, k, max) => Math.max(-Math.min(...pts.map((p) => p[k])), Math.min(max - Math.max(...pts.map((p) => p[k])), d));
+    const [x, y] = [stop(dx, 0, view.image.width), stop(dy, 1, view.image.height)];
+    for (const p of pts) {
+      p[0] += x;
+      p[1] += y;
+    }
+    schedule();
+  };
+  /** Ziehen mit Maus, Finger oder Stift; pts() liefert die Punkte, die mitgehen. */
+  function draggable(el, pts) {
+    let last = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      last = [e.clientX, e.clientY];
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!last) return;
+      const k = view.image.width / canvas.getBoundingClientRect().width;
+      move(pts(), (e.clientX - last[0]) * k, (e.clientY - last[1]) * k);
+      last = [e.clientX, e.clientY];
+    });
+    for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => (last = null));
+  }
+  draggable(canvas, () => view.points);
+  HANDLES.forEach((label, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `${label}, mit Pfeiltasten verschieben`);
+    draggable(b, () => [view.points[i]]);
+    b.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const s = (e.shiftKey ? 0.03 : 0.005) * view.image.width;
+      move([view.points[i]], d[0] * s, d[1] * s);
+    });
+    $('skinHandles').append(b);
+  });
+
+  select(null);
+  return {
+    setBand(b) {
+      band = b;
+      if (on()) sync();
+    },
+    show(v) {
+      enabled = v;
+      sync();
+    },
+  };
+}

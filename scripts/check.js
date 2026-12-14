@@ -26,16 +26,16 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
   for (const sizes of Object.keys(PARTS.swag.sizes.options))
     for (const rows of [1, 2])
       for (const w of [20, 23, 25])
-        for (const sw of [0.4, 0.5, 0.6]) for (const inset of [0, 0.1]) {
-          const p = cleanParts('swag', { ...MOTIFS.swag.variant(createRng(1), 0.5), shape, sizes, rows, inset, inner: 'none', edgeDot: false });
+        for (const sw of [0.4, 0.5, 0.6]) for (const inset of [0, 0.1]) for (const span of [1, 2]) {
+          const p = cleanParts('swag', { ...MOTIFS.swag.variant(createRng(1), 0.5), shape, sizes, rows, inset, span, inner: 'none', edgeDot: false });
           const t = MOTIFS.swag.draw(w, w * 0.6, p, { sw, thin: (s) => s });
           const read = (s, dx) => [...s.matchAll(/<circle cx="(.*?)" cy="(.*?)" r="(.*?)"/g)].map((m) => [+m[1] + dx, +m[2], +m[3]]);
-          const dots = [...read(t.edge, 0), ...read(t.body, 0), ...read(t.edge, w), ...read(t.body, w)];
+          const dots = (span > 1 ? [-1, 0, 1, 2] : [0, 1]).flatMap((i) => [...read(t.edge, i * w), ...read(t.body, i * w)]);
           for (let i = 0; i < dots.length; i++)
             for (let j = 0; j < i; j++) {
               const [a, b] = [dots[i], dots[j]];
               const gap = Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2] - sw;
-              assert.ok(gap > 0.295, `Girlande zu eng: ${shape}/${sizes}/${rows} Reihen, Kachel ${w}, Linie ${sw}: ${gap.toFixed(2)} mm`);
+              assert.ok(gap > 0.295, `Girlande zu eng: ${shape}/${sizes}/${rows} Reihen, Spannweite ${span}, Kachel ${w}, Linie ${sw}: ${gap.toFixed(2)} mm`);
             }
         }
 

@@ -177,21 +177,26 @@ export const SWAG = {
   draw(w, h, p, ctx) {
     const { sw } = ctx;
     const cx = w / 2;
-    const x0 = w * (p.inset ?? 0.1);
+    const span = p.span > 1 ? 2 : 1; // 2 = Kette reicht über die Nachbarkacheln, Nachbarketten kreuzen sich
+    const x0 = cx - (w * span) / 2 + w * (p.inset ?? 0.1);
     const full = h * 0.94;
     const hang = p.pendant && p.pendant !== 'none' ? Math.min(full * 0.4, w * 0.3) : 0; // Platz für den Anhänger
     const H = full - hang;
-    const shared = x0 < w * 0.03; // Nachbargirlanden treffen sich auf der Kachelgrenze
+    const shared = (p.inset ?? 0.1) < 0.03; // Nachbargirlanden treffen sich auf der Kachelgrenze
     const r = Math.max(sw * 0.7, w * 0.012);
     const out = [];
 
     // Punkte erben die Kontur (sichtbarer Radius = r + sw / 2). Dazwischen bleibt immer DOT_GAP frei.
     const placed = [];
-    const free = (x, y, q) => placed.every(([a, b, c]) => Math.hypot(x - a, y - b) >= q + c + sw + DOT_GAP - 1e-6);
+    const copies = span > 1 ? [-2 * w, -w, 0, w, 2 * w] : [0]; // gekreuzte Ketten auch gegen die Nachbarkacheln prüfen
+    const free = (x, y, q) =>
+      placed.every(([a, b, c]) => copies.every((dx) => Math.hypot(x - a - dx, y - b) >= q + c + sw + DOT_GAP - 1e-6));
+    /** Abstand zur nächsten Spiegelachse: Mitte und Kachelgrenze. */
+    const axis = (x) => Math.abs(x / cx - Math.round(x / cx)) * cx;
     /** Punktpaar spiegelbildlich setzen (auf der Mitte nur einer); zu enge Punkte entfallen. */
     const put = (x, y, q) => {
       const mid = Math.abs(x - cx) < 1e-6;
-      const twin = 2 * Math.min(Math.abs(cx - x), x) < 2 * q + sw + DOT_GAP; // Spiegelpunkt bzw. Nachbarkachel zu nah
+      const twin = 2 * axis(x) < 2 * q + sw + DOT_GAP; // Spiegelpunkt bzw. Nachbarkachel zu nah
       if (!free(x, y, q) || (!mid && twin)) return '';
       placed.push([x, y, q]);
       if (mid) return circle(x, y, q);
@@ -217,15 +222,37 @@ export const SWAG = {
       };
       const joint = shared && big; // gemeinsamer Aufhängepunkt auf der Kachelgrenze (edge)
       if (joint) {
-        placed.push([0, h, size(k)], [w, h, size(k)]);
-        end = circle(0, h, size(k));
+        // Spannweite 1: Kachelgrenze; Spannweite 2: Mitte der Nachbarkachel = eigene Mitte
+        const jx = span > 1 ? cx : 0;
+        placed.push([jx, h, size(k)], [w - jx, h, size(k)]);
+        if (span > 1) out.push(circle(jx, h, size(k)));
+        else end += circle(jx, h, size(k));
+      }
+      if (span > 1) {
+        // Kreuzungspunkt mit der Nachbarkette liegt auf der Kachelgrenze
+        const i = half.findIndex((q) => q[0] >= 0);
+        const [a, b] = [half[i - 1], half[i]];
+        const yc = a[1] + ((b[1] - a[1]) * -a[0]) / (b[0] - a[0] || 1);
+        placed.push([0, yc, rr]);
+        end += circle(0, yc, rr);
       }
       const dots = [];
       for (let j = 0; j <= (joint ? k - 1 : k); j++) dots.push(put(...at(half, Lh * (1 - j / k)), size(j)));
       return dots.join('');
     };
     out.push(chain(x0, H, r, true));
-    if (p.rows === 2) out.push(chain(x0 + w * 0.09, H * 0.74, r * 0.8, false));
+    if (p.rows === 2 && span === 1) out.push(chain(x0 + w * 0.09, H * 0.74, r * 0.8, false));
+    if (p.rows === 2 && span === 2) {
+      // Kurze Kette zwischen benachbarten Aufhängepunkten: von der Mitte zur Kachelgrenze, dort liegt ihr Scheitel
+      const d = H * 0.34;
+      const half = quadPts([cx, h], [cx * 0.45, h - d], [0, h - d], 40);
+      const len = polyLength(half);
+      const rr = r * 0.8;
+      const k = Math.max(2, Math.floor(len / (Math.max(rr * 3.8, (2 * rr + sw + DOT_GAP) * 1.03) * (p.space ?? 1))));
+      placed.push([0, h - d, rr]);
+      end += circle(0, h - d, rr);
+      for (let j = 1; j < k; j++) out.push(put(...at(half, len * (1 - j / k)), rr));
+    }
 
     // Zierform innen: Spitze zum Band (y = h), rundes Ende nach außen
     const Hin = p.rows === 2 ? H * 0.74 : H;
@@ -259,6 +286,7 @@ export const SWAG = {
       }
     }
 
+    if (span > 1) return { body: out.join(''), edge: end, regions: [], span };
     const edge = end + (p.edgeDot ? circle(0, h - H * 0.55, r * 1.5) : '');
     return { body: out.join(''), edge, regions: [] };
   },

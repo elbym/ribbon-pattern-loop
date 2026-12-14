@@ -120,9 +120,17 @@ export const PARTS = {
     filled: bool('Tropfen schwarz'),
     edgeDot: bool('Punkt zwischen den Girlanden'),
     // ab hier nicht in variant(): alte Seeds bleiben gleich
+    span: num('Spannweite in Kacheln (2 = gekreuzt)', 1, 2, 1, 1),
     pendant: pick('Anhänger', { none: 'keiner', drop: 'Tropfen', diamond: 'Raute', flower: 'Blüte' }),
     inset: num('Abstand zur Nachbargirlande', 0, 0.2, 0.01, 0.1),
     space: num('Punktabstand', 1, 2, 0.05, 1),
+  },
+  scroll: {
+    turns: num('Windungen', 0.8, 2, 0.1, 1.3),
+    leaves: bool('Kleine Blätter', true),
+    filled: bool('Blätter schwarz'),
+    finial: pick('Spitze', { drop: 'Tropfen', diamond: 'Raute', none: 'keine' }),
+    gap: pick('Zwischen den Schnörkeln', { palmette: 'Blattfächer', dot: 'Punkte', none: 'nichts' }),
   },
   heart: {
     turns: num('Windungen der Spiralen', 0.6, 2.2, 0.1, 1.3),
@@ -186,6 +194,8 @@ export const ROW_PARTS = {
   m: num('Wiederholungen je Kachel', 1, 8, 1, 1),
   line: num('Linienstärke der Zeile', 0.5, 2, 0.05, 1),
   shift: num('Seitlich versetzt', 0, 0.95, 0.05, 0),
+  width: num('Breite in der Kachel', 0.3, 1, 0.05, 1),
+  overlap: num('In die Nachbarzeile geschoben', 0, 1.5, 0.05, 0),
   dir: pick('Richtung', { up: 'nach oben', down: 'nach unten' }),
 };
 export const SEP_PARTS = {

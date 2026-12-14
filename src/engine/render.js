@@ -1,7 +1,7 @@
 // Renderer: design (aus compose) + Maße + Ornament-Optionen -> SVG-String in Millimetern.
 
 import { MOTIFS, GUSSET_BOX, drawGusset, separatorHeight, drawSeparator } from './motifs.js';
-import { n, circle, line, path, dropPath } from './svg.js';
+import { n, g, circle, line, path, dropPath } from './svg.js';
 import { stipple } from './geom.js';
 
 /** Ornament-Optionen (Reihenfolge = Reihenfolge in der Oberfläche). */
@@ -35,7 +35,8 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   const thinW = Math.max(sw * 0.55, Math.min(sw, 0.3));
   const parts = [];
   const overlays = [];
-  let y = 0;
+  let y = 0; //       Oberkante der nächsten Zeile
+  let bottom = 0; //  tiefste Unterkante bisher (bei Überlappung tiefer als y)
   let minY = 0;
   let maxY = 0;
   let motifIdx = 0;
@@ -73,28 +74,34 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       const h = separatorHeight(row.kind, sw, w, row.size);
       parts.push(`<g transform="translate(0 ${n(y)})">${drawSeparator(row.kind, L, h, sw)}</g>`);
       y += h;
+      bottom = Math.max(bottom, y);
       return;
     }
     const M = MOTIFS[row.motif];
     const tw = w / row.m;
     const reps = repeats * row.m;
-    const h = tw * row.aspect;
+    const mw = tw * (row.width ?? 1); // schmaler gezeichnet, mittig in der Kachel
+    const h = mw * row.aspect;
+    // Überlappung: Die Zeile rückt zu ihrer Grundlinie hin in die Nachbarzeile (down: nach oben, up: nach unten)
+    const overlap = (row.overlap || 0) * tw;
+    if (row.dir === 'down' && ri > 0) y -= overlap;
+    minY = Math.min(minY, y);
     let rowSw = opts.weight && row.role === 'main' ? sw * 1.5 : sw;
     if (row.line && row.line !== 1) rowSw = Math.max(0.2, rowSw * row.line);
-    const size = Math.min(tw, h);
+    const size = Math.min(mw, h);
     const ctx = makeCtx(rowSw, size);
     if (!ECHO_MOTIFS.has(row.motif) || row.fx?.echoStyle === 'none') ctx.echoGap = 0;
     ctx.echoStyle = row.fx?.echoStyle || 'line';
 
     const seedBase = design.seed * 31 + ri * 101;
-    const A = M.draw(tw, h, row.p, ctx);
+    const A = M.draw(mw, h, row.p, ctx);
     const bodyA = A.body + dotsFor(A.regions, ctx, seedBase);
     let bodyB = bodyA;
     if (opts.rhythm && row.role === 'main' && row.fx?.alt) {
       let alt = row.fx.alt;
       if (row.motif === 'paisley') alt = { ...row.p, mirror: !row.p.mirror };
       if (row.motif === 'knot') alt = { ...alt, n: row.p.n, P: row.p.P }; // gleiches Raster, andere Bruchstellen
-      const B = M.draw(tw, h, alt, ctx);
+      const B = M.draw(mw, h, alt, ctx);
       bodyB = B.body + dotsFor(B.regions, ctx, seedBase + 5000);
     }
     let edge = A.edge;
@@ -110,14 +117,19 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     const under = !med && row.motif === 'swag' ? medallion : null;
 
     let tiles = '';
-    for (let i = -1; i <= reps; i++) {
+    const inset = (tw - mw) / 2;
+    const reach = (tw * (A.span || 1)) / 2; // halbe Breite des Kachelinhalts
+    for (let i = A.span > 1 ? -2 : -1; i <= reps; i++) {
       const x = i * tw + off;
       let content = '';
-      const tileVisible = x + tw > 0 && x < L - 1e-6;
-      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) - tw / 2 < under.R - 1e-6);
-      if (tileVisible && !skipTile) content += ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
+      const tileVisible = A.span > 1 || (x + tw > 0 && x < L - 1e-6); // breite Ketten ragen in die Nachbarkachel
+      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) - reach < under.R - 1e-6);
+      if (tileVisible && !skipTile) {
+        const b = ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
+        content += inset ? g(b, `translate(${n(inset)} 0)`) : b;
+      }
       const edgeVisible = x >= -1e-6 && x <= L + 1e-6;
-      const skipEdge = (med && Math.abs(x - med.cx) < med.R * 0.9) || (under && Math.abs(x - under.cx) < under.R * 0.9);
+      const skipEdge = (med && Math.abs(x - med.cx) < med.R * 0.9) || (under && Math.abs(x - under.cx) < under.R * 0.9 + reach - tw / 2);
       if (edge && edgeVisible && !skipEdge) content += edge;
       if (content) tiles += `<g transform="translate(${n(x)} 0)">${content}</g>`;
     }
@@ -142,10 +154,11 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       else minY = Math.min(minY, y + h - medH);
       if (firstMedallionX === null) firstMedallionX = med.cx;
     }
-    y += h;
+    bottom = Math.max(bottom, y + h);
+    y = bottom - (row.dir === 'up' && ri < design.rows.length - 1 ? overlap : 0);
   });
 
-  const H = y;
+  const H = bottom;
   maxY = Math.max(maxY, H);
 
   // Anhänger unter dem Mittelstück (nur bei nicht gespiegelten Bändern)

@@ -83,7 +83,8 @@ STYLES.lace = {
 STYLES.garter = {
   label: 'Strumpfband',
   layout: 'garter',
-  main: { mandala: 4, heart: 4, arch: 4 },
+  main: { mandala: 4, heart: 4, arch: 4, scroll: 4 },
+  small: { mandala: 3, heart: 2, drops: 2, lotus: 1 }, // kleines Motiv im Wechsel mit dem Hauptmotiv
   fringe: { swag: 1 },
   trim: { scallop: 1 },
   seps: { single: 3, double: 2, thick: 2 },

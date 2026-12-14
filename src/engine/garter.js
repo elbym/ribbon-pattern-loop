@@ -3,9 +3,12 @@
 // heart: Herz, dessen Bögen sich auf der Grundlinie zu Spiralen einrollen. Die Spitze zeigt nach außen (y = 0),
 //        dort hängt die Girlande. Zwischen zwei Herzen liegen Schuppen oder ein Tropfen (edge, auf der Kachelgrenze).
 //
+// scroll: zwei gespiegelte Ranken, die von der Mitte aufsteigen und sich nach innen einrollen, dazwischen ein
+//        Blatt mit Zierspitze (y = 0). Auf der Kachelgrenze ein kleiner Blattfächer (edge).
+//
 // Koordinaten wie alle Motive: Grundlinie y = h, Motiv zeigt nach oben (y = 0).
 
-import { path, circle, dropPath, hangDrop } from './svg.js';
+import { path, circle, dropPath, hangDrop, leafPath, poly } from './svg.js';
 import { cubicPts, curlPts, join, mapPts, quadPts, smoothPath } from './geom.js';
 import { echoDraw } from './motifs.js';
 
@@ -97,5 +100,59 @@ export const HEART = {
       regions.push({ poly: join(outer, nest[0].slice().reverse()), grad: outer });
     }
     return { body: out.join(''), edge: ed.join(''), regions };
+  },
+};
+
+export const SCROLL = {
+  label: 'Schnörkel',
+  aspect: { main: [0.78, 0.95], small: [0.75, 0.9] },
+  variant: (rng, c) => ({
+    turns: rng.range(1.1, 1.6),
+    leaves: rng.chance(0.4 + c * 0.5),
+    filled: rng.chance(0.4),
+    finial: rng.pick(['drop', 'drop', 'diamond', 'none']),
+    gap: rng.pick(['palmette', 'palmette', 'dot']),
+  }),
+  draw(w, h, p, ctx) {
+    const { sw } = ctx;
+    const cx = w / 2;
+    const both = (f) => f(1) + f(-1); // s = 1: links, -1: rechts
+    const X = (s, u) => cx - s * u * w; // u = Abstand zur Mitte in Kachelbreiten
+    const out = [];
+
+    // Ranken: vom Fuß nach außen, oben zur Mitte eingerollt
+    const r = Math.min(w * 0.145, h * 0.2);
+    const cy = h * 0.44;
+    const L = join(
+      cubicPts([X(1, 0.05), h - sw * 0.5], [X(1, 0.1), h * 0.76], [X(1, 0.455), h * 0.72], [X(1, 0.455), cy], 30),
+      curlPts(X(1, 0.455) + r, cy, r, p.turns, Math.PI, -1, 0.2)
+    );
+    const [ex, ey] = L[L.length - 1];
+    const er = Math.max(r * 0.16, sw * 0.5);
+    for (const m of [(x) => x, (x) => w - x])
+      out.push(path(smoothPath(mapPts(L, (x, y) => [m(x), y]))), circle(m(ex), ey, er));
+
+    // Mittelblatt und Zierspitze
+    const f = p.finial === 'none' ? 0 : h * 0.17;
+    const leafTop = f ? f + sw + 0.3 : sw * 0.5;
+    out.push(path(leafPath(cx, h * 0.8, cx, leafTop, w * 0.055), p.filled));
+    if (!p.filled) out.push(ctx.thin(path(`M${cx} ${h * 0.7}V${leafTop + (h * 0.8 - leafTop) * 0.3}`)));
+    if (p.finial === 'drop') out.push(hangDrop(cx, f, sw * 0.5, w * 0.035, true));
+    if (p.finial === 'diamond') out.push(poly([[cx, f], [cx + w * 0.035, f / 2], [cx, sw * 0.5], [cx - w * 0.035, f / 2]], true, p.filled));
+
+    // Kleine Blätter: außen am Fuß der Ranke und oben auf der Rolle
+    if (p.leaves) {
+      out.push(both((s) => path(leafPath(X(s, 0.12), h * 0.93, X(s, 0.36), h * 0.8, w * 0.03), p.filled)));
+      out.push(both((s) => path(leafPath(X(s, 0.36), cy - r - sw * 1.5, X(s, 0.2), h * 0.1, w * 0.028), p.filled)));
+    }
+
+    const ed = [];
+    if (p.gap === 'palmette') {
+      ed.push(path(leafPath(0, h * 0.97, 0, h * 0.62, w * 0.035), p.filled));
+      ed.push(hangDrop(0, h * 0.5, h * 0.22, w * 0.026, true), circle(0, h * 0.13, Math.max(w * 0.016, sw * 0.5)));
+    } else if (p.gap === 'dot') {
+      [0.8, 0.5, 0.25].forEach((y, i) => ed.push(circle(0, h * y, Math.max(w * (0.03 - i * 0.007), sw * 0.5))));
+    }
+    return { body: out.join(''), edge: ed.join(''), regions: [] };
   },
 };

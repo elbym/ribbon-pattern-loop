@@ -103,24 +103,38 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     if (main.motif === 'mandala') main = { ...set(main, { gap: rng.pick(['none', 'dot']) }), aspect: 0.5 }; // reicht so bis an den Rand
     if (main.motif === 'arch')
       main = { ...set(main, { shape: 'pointed', net: rng.int(4, 6), nest: rng.int(1, 2), finial: false }), aspect: rng.range(0.6, 0.8) };
+    // Groß und klein im Wechsel: Hauptmotiv schmaler, das kleine Motiv liegt um eine halbe Kachel versetzt in derselben Höhe
+    let small = null;
+    if (c > 0.4 && main.motif !== 'scroll' && rng.chance(0.3)) {
+      const width = 0.68;
+      main = { ...set(main, { gap: 'none', between: 'none', edgeDot: false }), width };
+      main.fx.gusset = 'none';
+      small = set(motifRow('small', 1), { gap: 'none', between: 'none', eyelet: false });
+      small = { ...small, width: 0.3, shift: 0.5, overlap: width * main.aspect, fx: { ...small.fx, gusset: 'none' } };
+      if (small.motif === 'mandala') // so klein laufen mehrere Kränze zu
+        small = { ...set(small, { petals: 3, layers: 1, lobes: 5, rim: 'lobes', core: 'heart', rays: false }), aspect: 0.5 };
+    }
+    // Schnörkel tragen gern gekreuzte Ketten: Sie reichen von Spitze zu übernächster Spitze
+    const span = !small && rng.chance(main.motif === 'scroll' ? 0.7 : 0.15) ? 2 : 1;
     const swag = {
       ...set(motifRow('fringe', 1), {
         inset: 0,
         edgeDot: false,
         pendant: rng.weighted({ drop: 4, diamond: 2, flower: 2, none: 1 }),
         space: rng.pick([1, 1.2, 1.4]),
-        rows: c > 0.5 && rng.chance(0.4) ? 2 : 1,
+        rows: c > 0.5 && rng.chance(span > 1 ? 0.6 : 0.4) ? 2 : 1,
+        ...(span > 1 ? { span, inner: 'none' } : {}),
       }),
-      aspect: rng.range(0.68, 0.88),
-      shift: 0.5,
+      aspect: span > 1 ? rng.range(1, 1.35) : rng.range(0.68, 0.88),
+      shift: span > 1 ? 0 : 0.5,
     };
     // Borte bewusst schlicht: Innenformen laufen bei dieser Größe zu
     let trim = set(motifRow('trim', rng.int(4, 6)), { filled: false, inner: false, dots: false, center: 'none', edgeDrop: false });
     trim = { ...trim, fx: { ...trim.fx, echoStyle: 'none', gusset: 'none' } };
-    const half = [swag, main, line];
+    const half = [swag, ...(small ? [small] : []), main, line];
     if (symmetric) return finish(half, mirrorRows(half));
     const down = (r) => ({ ...r, dir: 'down' });
-    const rows = [...(rng.chance(0.3 + c * 0.5) ? [trim] : []), line, down(main), down(swag)];
+    const rows = [...(rng.chance(0.3 + c * 0.5) ? [trim] : []), line, down(main), ...(small ? [down(small)] : []), down(swag)];
     return finish(rows, rows);
   }
 

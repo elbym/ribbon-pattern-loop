@@ -26,7 +26,7 @@ Fotos bleiben im Browser und werden nicht hochgeladen. Die Vorschau ist eine Nä
 Fotos (zugeschnitten, [Pexels-Lizenz](https://www.pexels.com/license/)), alle aus einem Shooting von
 [ROCKETMANN TEAM](https://www.pexels.com/@rocketmann-prod/): [Oberarm](https://www.pexels.com/photo/woman-wearing-a-tank-top-sitting-on-floor-9486705/),
 [Unterarm](https://www.pexels.com/photo/woman-touching-her-foot-9486713/), [Oberschenkel](https://www.pexels.com/photo/woman-in-black-tank-top-and-shorts-sitting-on-the-floor-9486710/),
-[Wade](https://www.pexels.com/photo/women-standing-barefooted-9486805/).
+[Wade](https://www.pexels.com/photo/photo-of-people-s-feet-on-tiptoe-9486774/).
 
 ## Bedienung
 

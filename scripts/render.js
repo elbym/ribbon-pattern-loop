@@ -6,8 +6,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { generate, describe, renderFeather, LOOKS } from '../src/engine/index.js';
 
-// Optional 4. Argument: Optionen, kommagetrennt, z. B. weight,echo,organic  (oder "all")
-const [style = 'mixed', count = '6', start = '1', optArg = ''] = process.argv.slice(2);
+// Optional 4. Argument: Optionen, kommagetrennt, z. B. weight,echo,organic  (oder "all", "-" = keine)
+// Optional 5. und 6. Argument: Länge in mm und Dichte, z. B. npm run render -- lace 4 1 all 550 22
+const [style = 'mixed', count = '6', start = '1', optArg = '', length = '200', repeats = '8'] = process.argv.slice(2);
 const ALL = ['weight', 'echo', 'dotwork', 'organic', 'rhythm', 'center', 'gussets', 'offset'];
 const keys = optArg === 'all' ? ALL : optArg.split(',').filter(Boolean);
 const opts = Object.fromEntries(keys.map((k) => [k, true]));
@@ -32,7 +33,7 @@ for (let i = 0; i < +count; i++) {
   }
   for (const [cx, sym] of [[0.3, false], [0.8, false], [0.6, true]]) {
     const { svg, design, height } = generate({
-      seed, style, complexity: cx, symmetric: sym, length: 200, repeats: 8, strokeWidth: 0.5, opts,
+      seed, style, complexity: cx, symmetric: sym, length: +length, repeats: +repeats, strokeWidth: 0.5, opts,
     });
     const name = `out/${style}-${seed}-c${cx}${sym ? '-sym' : ''}`;
     save(name, svg);

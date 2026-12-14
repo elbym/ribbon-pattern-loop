@@ -9,9 +9,12 @@
 //
 // Koordinaten wie alle Motive: Grundlinie y = h, Motiv zeigt nach oben (y = 0).
 
-import { n, path, circle, line, g, dropPath, halfArc, halfDisc, leafPath } from './svg.js';
+import { n, path, circle, line, poly, g, dropPath, hangDrop, halfArc, halfDisc, leafPath } from './svg.js';
 import { arcPts, cubicPts, quadPts, smoothPath, polyLength } from './geom.js';
 import { archPath, echoDraw } from './motifs.js';
+
+/** Kleinster freier Abstand zwischen Girlandenpunkten in mm, gemessen zwischen den sichtbaren Rändern. */
+export const DOT_GAP = 0.3;
 
 const N = 241; // Abtastpunkte über den Halbkreis
 
@@ -150,8 +153,11 @@ function at(pts, s) {
 }
 
 /** Linke Hälfte der Girlande: vom Fußpunkt (x0, h) bis zum Scheitel (cx, h - H). */
-function swagHalf(shape, x0, cx, h, H) {
+function swagHalf(shape, x0, cx, h, H, shared) {
   const a = cx - x0;
+  // An den Spitzen aufgehängt: durchhängende Kette statt senkrechter Enden (die lägen an der Kachelgrenze aufeinander)
+  if (shared && shape === 'round') return quadPts([x0, h], [x0 + a * 0.45, h - H], [cx, h - H], 40);
+  if (shared && shape === 'pointed') return quadPts([x0, h], [x0 + a * 0.4, h - H * 0.8], [cx, h - H], 40);
   if (shape === 'round') return arcPts(cx, h, a, H, Math.PI, Math.PI / 2, 40);
   if (shape === 'pointed') return cubicPts([x0, h], [x0, h - H * 0.62], [cx - a * 0.3, h - H * 0.82], [cx, h - H], 40);
   return quadPts([x0, h], [x0 + a * 0.35, h - H * 0.65], [cx, h - H], 40); // V, leicht gebaucht
@@ -171,31 +177,82 @@ export const SWAG = {
   draw(w, h, p, ctx) {
     const { sw } = ctx;
     const cx = w / 2;
-    const x0 = w * 0.1;
-    const H = h * 0.94;
+    const span = p.span > 1 ? 2 : 1; // 2 = Kette reicht über die Nachbarkacheln, Nachbarketten kreuzen sich
+    const x0 = cx - (w * span) / 2 + w * (p.inset ?? 0.1);
+    const full = h * 0.94;
+    const hang = p.pendant && p.pendant !== 'none' ? Math.min(full * 0.4, w * 0.3) : 0; // Platz für den Anhänger
+    const H = full - hang;
+    const shared = (p.inset ?? 0.1) < 0.03; // Nachbargirlanden treffen sich auf der Kachelgrenze
     const r = Math.max(sw * 0.7, w * 0.012);
     const out = [];
 
+    // Punkte erben die Kontur (sichtbarer Radius = r + sw / 2). Dazwischen bleibt immer DOT_GAP frei.
+    const placed = [];
+    const copies = span > 1 ? [-2 * w, -w, 0, w, 2 * w] : [0]; // gekreuzte Ketten auch gegen die Nachbarkacheln prüfen
+    const free = (x, y, q) =>
+      placed.every(([a, b, c]) => copies.every((dx) => Math.hypot(x - a - dx, y - b) >= q + c + sw + DOT_GAP - 1e-6));
+    /** Abstand zur nächsten Spiegelachse: Mitte und Kachelgrenze. */
+    const axis = (x) => Math.abs(x / cx - Math.round(x / cx)) * cx;
+    /** Punktpaar spiegelbildlich setzen (auf der Mitte nur einer); zu enge Punkte entfallen. */
+    const put = (x, y, q) => {
+      const mid = Math.abs(x - cx) < 1e-6;
+      const twin = 2 * axis(x) < 2 * q + sw + DOT_GAP; // Spiegelpunkt bzw. Nachbarkachel zu nah
+      if (!free(x, y, q) || (!mid && twin)) return '';
+      placed.push([x, y, q]);
+      if (mid) return circle(x, y, q);
+      placed.push([2 * cx - x, y, q]);
+      return circle(x, y, q) + circle(2 * cx - x, y, q);
+    };
+
+    let end = '';
     const chain = (x0c, Hc, rr, big) => {
-      const half = swagHalf(p.shape, x0c, cx, h, Hc);
+      const half = swagHalf(p.shape, x0c, cx, h, Hc, shared);
       const Lh = polyLength(half);
-      const k = Math.max(2, Math.round(Lh / (rr * 3.8)));
-      const dots = [];
-      for (let j = 0; j <= k; j++) {
-        const s = Lh * (1 - j / k); // j = 0: Scheitel
+      const pair = { even: 2, accent: 2.6, grow: 3.2, shrink: 3.2 }[p.sizes]; // größtes Nachbarpaar (Summe der Radien / rr)
+      const gap = sw + DOT_GAP;
+      const step = Math.max(rr * 3.8, (Math.max(pair, big ? 2.9 : 0) * rr + gap) * 1.03) * (p.space ?? 1); // 3 % für die Krümmung
+      const k = Math.max(2, Math.floor(Lh / step));
+      // Radius des Punkts j (0 = Scheitel, k = Aufhängung)
+      const size = (j) => {
         let q = rr;
         if (p.sizes === 'accent' && j % 3 === 0) q = rr * 1.6;
         if (p.sizes === 'grow') q = rr * (0.8 + 0.8 * (1 - j / k));
         if (p.sizes === 'shrink') q = rr * (0.7 + 0.9 * (j / k)); // außen groß, Scheitel klein
-        if (j === 0 && big && p.sizes !== 'shrink') q = Math.max(q, rr * 1.9);
-        const [x, y] = at(half, s);
-        dots.push(circle(x, y, q));
-        if (j) dots.push(circle(2 * cx - x, y, q));
+        return j === 0 && big && p.sizes !== 'shrink' ? Math.max(q, rr * 1.9) : q;
+      };
+      const joint = shared && big; // gemeinsamer Aufhängepunkt auf der Kachelgrenze (edge)
+      if (joint) {
+        // Spannweite 1: Kachelgrenze; Spannweite 2: Mitte der Nachbarkachel = eigene Mitte
+        const jx = span > 1 ? cx : 0;
+        placed.push([jx, h, size(k)], [w - jx, h, size(k)]);
+        if (span > 1) out.push(circle(jx, h, size(k)));
+        else end += circle(jx, h, size(k));
       }
+      if (span > 1) {
+        // Kreuzungspunkt mit der Nachbarkette liegt auf der Kachelgrenze
+        const i = half.findIndex((q) => q[0] >= 0);
+        const [a, b] = [half[i - 1], half[i]];
+        const yc = a[1] + ((b[1] - a[1]) * -a[0]) / (b[0] - a[0] || 1);
+        placed.push([0, yc, rr]);
+        end += circle(0, yc, rr);
+      }
+      const dots = [];
+      for (let j = 0; j <= (joint ? k - 1 : k); j++) dots.push(put(...at(half, Lh * (1 - j / k)), size(j)));
       return dots.join('');
     };
     out.push(chain(x0, H, r, true));
-    if (p.rows === 2) out.push(chain(x0 + w * 0.09, H * 0.74, r * 0.8, false));
+    if (p.rows === 2 && span === 1) out.push(chain(x0 + w * 0.09, H * 0.74, r * 0.8, false));
+    if (p.rows === 2 && span === 2) {
+      // Kurze Kette zwischen benachbarten Aufhängepunkten: von der Mitte zur Kachelgrenze, dort liegt ihr Scheitel
+      const d = H * 0.34;
+      const half = quadPts([cx, h], [cx * 0.45, h - d], [0, h - d], 40);
+      const len = polyLength(half);
+      const rr = r * 0.8;
+      const k = Math.max(2, Math.floor(len / (Math.max(rr * 3.8, (2 * rr + sw + DOT_GAP) * 1.03) * (p.space ?? 1))));
+      placed.push([0, h - d, rr]);
+      end += circle(0, h - d, rr);
+      for (let j = 1; j < k; j++) out.push(put(...at(half, len * (1 - j / k)), rr));
+    }
 
     // Zierform innen: Spitze zum Band (y = h), rundes Ende nach außen
     const Hin = p.rows === 2 ? H * 0.74 : H;
@@ -216,7 +273,21 @@ export const SWAG = {
       out.push(path(leafPath(cx, tipY, cx, tipY - Ld, rd * 0.9), p.filled));
     }
 
-    const edge = p.edgeDot ? circle(0, h - H * 0.55, r * 1.5) : '';
+    // Anhänger unter dem Scheitel
+    if (hang) {
+      const a = h - H - (r * 1.9 + sw + DOT_GAP);
+      const b = h - full;
+      const hw = Math.min((a - b) * 0.3, w * 0.06);
+      if (p.pendant === 'drop') out.push(hangDrop(cx, a, b, hw, p.filled));
+      else if (p.pendant === 'diamond') out.push(poly([[cx, a], [cx + hw, (a + b) / 2], [cx, b], [cx - hw, (a + b) / 2]], true, p.filled));
+      else {
+        out.push(path(leafPath(cx, a, cx, b, hw * 0.7), p.filled));
+        for (const s of [-1, 1]) out.push(path(leafPath(cx, a, cx + s * hw * 1.9, b + (a - b) * 0.3, hw * 0.55), p.filled));
+      }
+    }
+
+    if (span > 1) return { body: out.join(''), edge: end, regions: [], span };
+    const edge = end + (p.edgeDot ? circle(0, h - H * 0.55, r * 1.5) : '');
     return { body: out.join(''), edge, regions: [] };
   },
 };

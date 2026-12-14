@@ -41,6 +41,10 @@
       <div class="field">
         <span class="label">Stil für neue Vorschläge</span>
         <div class="chips" id="styles"></div>
+        <div class="field" id="presetsField" hidden>
+          <span class="label">Vorlagen für das Strumpfband</span>
+          <div class="chips" id="presets"></div>
+        </div>
       </div>
 
       <div class="field">
@@ -80,6 +84,15 @@
       <div class="field two">
         <label class="toggle"><input type="checkbox" id="symmetric" /><span>Spiegeln (oben = unten)</span></label>
         <label class="len">Länge <input type="number" id="length" min="20" max="1000" step="5" inputmode="numeric" /> mm</label>
+      </div>
+
+      <div class="field">
+        <label class="toggle"><input type="checkbox" id="cone" /><span>Kegelform (Band als Bogen)</span></label>
+        <div id="coneFields" class="field" hidden>
+          <label class="len">Umfang unten <input type="number" id="lower" min="20" max="1000" step="1" inputmode="numeric" /> mm</label>
+          <label class="len">Abstand der Messstellen <input type="number" id="dist" min="10" max="300" step="1" inputmode="numeric" /> mm</label>
+          <p class="opthint" id="coneHint" role="status"></p>
+        </div>
       </div>
 
       </div>
@@ -124,10 +137,12 @@
       <div class="export">
         <button class="btn primary" id="download">SVG herunterladen</button>
         <button class="btn ghost" id="copy">SVG kopieren</button>
+        <button class="btn ghost wide" id="print">Drucken (A4, 1:1)</button>
       </div>
       <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. <span id="bandHint">Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</span></p>
     </section>
   </div>
+  <div id="pages" aria-hidden="true"></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

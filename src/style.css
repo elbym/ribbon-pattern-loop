@@ -207,3 +207,15 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .tile svg { height: 46px; color: #000; }
 :is(.row, .tile, .btn, .chip, [role=tab], select):focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .toggle[hidden] { display: none; }
+
+/* Druck: nur die A4-Seiten aus pages.js, im Maßstab 1:1 */
+.export .wide { grid-column: 1 / -1; }
+#pages { display: none; }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  :root, body { background: #fff; }
+  .app { display: none; }
+  #pages { display: block; }
+  #pages > svg { display: block; break-inside: avoid; }
+  #pages > svg + svg { break-before: page; }
+}

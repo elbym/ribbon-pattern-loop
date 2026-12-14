@@ -1,8 +1,9 @@
 // Renderer: design (aus compose) + Maße + Ornament-Optionen -> SVG-String in Millimetern.
 
 import { MOTIFS, GUSSET_BOX, drawGusset, separatorHeight, drawSeparator } from './motifs.js';
-import { n, circle, line, path, dropPath } from './svg.js';
+import { n, g, circle, line, path, dropPath } from './svg.js';
 import { stipple } from './geom.js';
+import { createRng } from './rng.js';
 
 /** Ornament-Optionen (Reihenfolge = Reihenfolge in der Oberfläche). */
 export const OPTIONS = [
@@ -16,7 +17,7 @@ export const OPTIONS = [
   { key: 'offset', label: 'Versatz', hint: 'Zeilen um eine halbe Kachel verschoben' },
 ];
 
-export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock', 'mandala']);
+export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock', 'mandala', 'heart']);
 
 /**
  * @param {object} design         Ergebnis von compose()
@@ -35,12 +36,21 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   const thinW = Math.max(sw * 0.55, Math.min(sw, 0.3));
   const parts = [];
   const overlays = [];
-  let y = 0;
+  let y = 0; //       Oberkante der nächsten Zeile
+  let bottom = 0; //  tiefste Unterkante bisher (bei Überlappung tiefer als y)
   let minY = 0;
   let maxY = 0;
   let motifIdx = 0;
   let firstMedallionX = null;
-  let lastMed = null;
+  let tipY = null; // Spitze eines nach unten zeigenden Mittelstücks
+
+  // Mittelstück: ersetzt 2–3 Kacheln der Hauptzeile. Steht vorab fest, damit auch Girlanden VOR der Hauptzeile Platz lassen.
+  let medallion = null;
+  if (opts.center && repeats >= 3 && design.rows.some((r) => r.type === 'motif' && r.role === 'main' && r.m === 1)) {
+    const even = repeats % 2 === 0;
+    const cx = even ? L / 2 : (Math.floor(repeats / 2) + 0.5) * w;
+    medallion = { cx, R: even ? w * 0.97 : w * 1.47 };
+  }
 
   const makeCtx = (rowSw, size) => ({
     sw: rowSw,
@@ -64,59 +74,66 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   design.rows.forEach((row, ri) => {
     if (row.type === 'sep') {
       const h = separatorHeight(row.kind, sw, w, row.size);
-      parts.push(`<g transform="translate(0 ${n(y)})">${drawSeparator(row.kind, L, h, sw)}</g>`);
+      // Äußere Linien können am Mittelstück unterbrochen sein, sonst laufen sie quer hindurch
+      const spans = row.open && medallion ? [[0, medallion.cx - medallion.R], [medallion.cx + medallion.R, L]] : [[0, L]];
+      for (const [a, b] of spans) parts.push(`<g transform="translate(${n(a)} ${n(y)})">${drawSeparator(row.kind, b - a, h, sw)}</g>`);
       y += h;
+      bottom = Math.max(bottom, y);
       return;
     }
     const M = MOTIFS[row.motif];
     const tw = w / row.m;
     const reps = repeats * row.m;
-    const h = tw * row.aspect;
+    const mw = tw * (row.width ?? 1); // schmaler gezeichnet, mittig in der Kachel
+    const h = mw * row.aspect;
+    // Überlappung: Die Zeile rückt zu ihrer Grundlinie hin in die Nachbarzeile (down: nach oben, up: nach unten)
+    const overlap = (row.overlap || 0) * tw;
+    if (row.dir === 'down' && ri > 0) y -= overlap;
+    minY = Math.min(minY, y);
     let rowSw = opts.weight && row.role === 'main' ? sw * 1.5 : sw;
     if (row.line && row.line !== 1) rowSw = Math.max(0.2, rowSw * row.line);
-    const size = Math.min(tw, h);
+    const size = Math.min(mw, h);
     const ctx = makeCtx(rowSw, size);
     if (!ECHO_MOTIFS.has(row.motif) || row.fx?.echoStyle === 'none') ctx.echoGap = 0;
     ctx.echoStyle = row.fx?.echoStyle || 'line';
 
     const seedBase = design.seed * 31 + ri * 101;
-    const A = M.draw(tw, h, row.p, ctx);
+    const A = M.draw(mw, h, row.p, ctx);
     const bodyA = A.body + dotsFor(A.regions, ctx, seedBase);
     let bodyB = bodyA;
     if (opts.rhythm && row.role === 'main' && row.fx?.alt) {
       let alt = row.fx.alt;
       if (row.motif === 'paisley') alt = { ...row.p, mirror: !row.p.mirror };
       if (row.motif === 'knot') alt = { ...alt, n: row.p.n, P: row.p.P }; // gleiches Raster, andere Bruchstellen
-      const B = M.draw(tw, h, alt, ctx);
+      const B = M.draw(mw, h, alt, ctx);
       bodyB = B.body + dotsFor(B.regions, ctx, seedBase + 5000);
     }
     let edge = A.edge;
     if (opts.gussets && GUSSET_BOX[row.motif] && row.fx?.gusset !== 'none') edge = drawGusset(row.fx?.gusset || 'drop', tw, h, GUSSET_BOX[row.motif], ctx);
 
-    const off = ((opts.offset && motifIdx % 2 === 1 ? 0.5 : 0) + (row.shift || 0)) % 1 * tw;
-    motifIdx++;
+    // Die Borte (trim) zählt beim Versatz nicht mit, sonst hinge er davon ab, ob eine da ist
+    const trim = row.role === 'trim';
+    const off = ((opts.offset && !trim && motifIdx % 2 === 1 ? 0.5 : 0) + (row.shift || 0)) % 1 * tw;
+    if (!trim) motifIdx++;
 
-    // Mittelstück: ersetzt 2–3 Kacheln der Hauptzeile
-    let med = null;
-    if (opts.center && row.role === 'main' && row.m === 1 && repeats >= 3) {
-      const even = repeats % 2 === 0;
-      const cx = even ? L / 2 : (Math.floor(repeats / 2) + 0.5) * w;
-      med = { cx, R: even ? w * 0.97 : w * 1.47 };
-    }
-
-    // Punktgirlanden unter einem Mittelstück bleiben dort frei
-    const under = row.motif === 'swag' && lastMed;
-    if (med) lastMed = med;
+    const med = row.role === 'main' && row.m === 1 ? medallion : null;
+    // Punktgirlanden und überlappende Zeilen: jede Kachel entfällt, die in das Mittelstück hineinragt
+    const under = !med && (row.motif === 'swag' || row.overlap) ? medallion : null;
 
     let tiles = '';
-    for (let i = -1; i <= reps; i++) {
+    const inset = (tw - mw) / 2;
+    const reach = (mw * (A.span || 1)) / 2; // halbe Breite des Kachelinhalts
+    for (let i = A.span > 1 ? -2 : -1; i <= reps; i++) {
       const x = i * tw + off;
       let content = '';
-      const tileVisible = x + tw > 0 && x < L - 1e-6;
-      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) < under.R * 0.98);
-      if (tileVisible && !skipTile) content += ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
+      const tileVisible = A.span > 1 || (x + tw > 0 && x < L - 1e-6); // breite Ketten ragen in die Nachbarkachel
+      const skipTile = (med && Math.abs(x + tw / 2 - med.cx) < med.R * 0.98) || (under && Math.abs(x + tw / 2 - under.cx) - reach < under.R - 1e-6);
+      if (tileVisible && !skipTile) {
+        const b = ((i % 2) + 2) % 2 === 0 ? bodyA : bodyB;
+        content += inset ? g(b, `translate(${n(inset)} 0)`) : b;
+      }
       const edgeVisible = x >= -1e-6 && x <= L + 1e-6;
-      const skipEdge = (med && Math.abs(x - med.cx) < med.R * 0.9) || (under && Math.abs(x - under.cx) < under.R * 0.9);
+      const skipEdge = (med && Math.abs(x - med.cx) < med.R * (A.wideEdge ? 1.1 : 0.9)) || (under && Math.abs(x - under.cx) < under.R * 0.9 + Math.max(0, reach - tw / 2));
       if (edge && edgeVisible && !skipEdge) content += edge;
       if (content) tiles += `<g transform="translate(${n(x)} 0)">${content}</g>`;
     }
@@ -128,7 +145,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     if (med) {
       const kind = design.medallion.kind || (design.organic ? 'lotus' : 'fan');
       const medW = 2 * med.R;
-      const medH = kind === 'fan' ? med.R : medW * 0.62;
+      const medH = kind === 'fan' ? med.R : medW * (kind === 'arch' ? 0.75 : 0.62);
       const mctx = makeCtx(rowSw, Math.min(medW, medH) * 0.6);
       mctx.echoStyle = row.fx?.echoStyle || 'line';
       if (row.fx?.echoStyle === 'none') mctx.echoGap = 0;
@@ -140,18 +157,22 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       if (row.dir === 'down') maxY = Math.max(maxY, y + medH);
       else minY = Math.min(minY, y + h - medH);
       if (firstMedallionX === null) firstMedallionX = med.cx;
+      // Darunter nur ausgesparte Girlanden: Der Anhänger hängt direkt an der Spitze statt an der Bandunterkante
+      const below = design.rows.slice(ri + 1);
+      if (row.dir === 'down' && below.every((r) => r.open || r.motif === 'swag' || r.overlap)) tipY = y + medH;
     }
-    y += h;
+    bottom = Math.max(bottom, y + h);
+    y = bottom - (row.dir === 'up' && ri < design.rows.length - 1 ? overlap : 0);
   });
 
-  const H = y;
+  const H = bottom;
   maxY = Math.max(maxY, H);
 
   // Anhänger unter dem Mittelstück (nur bei nicht gespiegelten Bändern)
   if (opts.center && !design.symmetric && design.medallion.pendant !== 'none' && firstMedallionX !== null) {
     const cx = firstMedallionX;
     const u = w * 0.45;
-    const y0 = H;
+    const y0 = tipY ?? H;
     const kind = design.medallion.pendant;
     let s = '';
     if (kind === 'chain') {
@@ -162,6 +183,14 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       });
       s += path(dropPath(cx, yy, yy + u * 0.7, u * 0.18), true);
       maxY = Math.max(maxY, yy + u * 0.7);
+    } else if (kind === 'feather') {
+      // Feder-Motiv kopfüber: Kiel oben am Faden
+      const fw = w * 0.7;
+      const fh = fw * 1.7;
+      const top = y0 + u * 0.5;
+      const F = MOTIFS.peacock.draw(fw, fh, MOTIFS.peacock.variant(createRng(design.seed)), makeCtx(sw, fw));
+      s += line(cx, y0, cx, top) + g(F.body, `translate(${n(cx - fw / 2)} ${n(top + fh)}) scale(1 -1)`);
+      maxY = Math.max(maxY, top + fh);
     } else if (kind === 'tassel') {
       s += line(cx, y0, cx, y0 + u * 0.35);
       s += circle(cx, y0 + u * 0.55, u * 0.2, false);

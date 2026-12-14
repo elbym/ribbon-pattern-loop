@@ -28,10 +28,11 @@ export const PARTS = {
   arch: {
     shape: pick('Bogenform', { onion: 'Zwiebel', pointed: 'spitz', round: 'rund' }),
     nest: num('Innere Bögen', 1, 5, 1, 2),
-    center: pick('Mitte', CENTER),
+    center: pick('Mitte', { ...CENTER, mandala: 'Halb-Mandala' }),
     filledInner: bool('Innerster Bogen schwarz'),
     finial: bool('Tropfen auf der Spitze'),
     edgeDot: bool('Punkt zwischen den Bögen'),
+    net: num('Netz (Maschen, 0 = aus)', 0, 8, 1, 0), // nicht in variant(): alte Seeds bleiben gleich
   },
   fan: {
     petals: num('Blätter', 3, 15, 1, 7),
@@ -118,6 +119,34 @@ export const PARTS = {
     inner: pick('Innen', { trio: 'drei Tropfen', drop: 'Tropfen', lens: 'Linse', none: 'leer' }),
     filled: bool('Tropfen schwarz'),
     edgeDot: bool('Punkt zwischen den Girlanden'),
+    // ab hier nicht in variant(): alte Seeds bleiben gleich
+    span: num('Spannweite in Kacheln (2 = gekreuzt)', 1, 2, 1, 1),
+    pendant: pick('Anhänger', { none: 'keiner', drop: 'Tropfen', diamond: 'Raute', flower: 'Blüte' }),
+    inset: num('Abstand zur Nachbargirlande', 0, 0.2, 0.01, 0.1),
+    space: num('Punktabstand', 1, 2, 0.05, 1),
+  },
+  rosette: {
+    kind: pick('Art', { flower: 'Blume', sun: 'Sonnenscheibe' }),
+    petals: num('Blätter', 4, 9, 1, 6),
+    layers: num('Blattkränze der Blume', 1, 3, 1, 2),
+    veins: bool('Adern in den Blättern', true),
+    net: num('Netzgrund (Maschen, 0 = aus)', 0, 14, 1, 0),
+    border: bool('Bogenkante außen'),
+    fringe: bool('Fransen an der Bogenkante'),
+  },
+  scroll: {
+    turns: num('Windungen', 0.8, 2, 0.1, 1.3),
+    leaves: bool('Kleine Blätter', true),
+    filled: bool('Blätter schwarz'),
+    finial: pick('Spitze', { drop: 'Tropfen', diamond: 'Raute', none: 'keine' }),
+    gap: pick('Zwischen den Schnörkeln', { palmette: 'Blattfächer', dot: 'Punkte', none: 'nichts' }),
+  },
+  heart: {
+    turns: num('Windungen der Spiralen', 0.6, 2.2, 0.1, 1.3),
+    nest: num('Innere Konturen', 0, 2, 1, 1),
+    center: pick('Mitte', { drop: 'Tropfen', dots: 'Punkte', none: 'leer' }),
+    between: pick('Zwischen den Herzen', { scales: 'Schuppen', drop: 'Tropfen', none: 'nichts' }),
+    eyelet: bool('Öse an der Spitze'),
   },
 };
 
@@ -174,19 +203,22 @@ export const ROW_PARTS = {
   m: num('Wiederholungen je Kachel', 1, 8, 1, 1),
   line: num('Linienstärke der Zeile', 0.5, 2, 0.05, 1),
   shift: num('Seitlich versetzt', 0, 0.95, 0.05, 0),
+  width: num('Breite in der Kachel', 0.3, 1, 0.05, 1),
+  overlap: num('In die Nachbarzeile geschoben', 0, 1.5, 0.05, 0),
   dir: pick('Richtung', { up: 'nach oben', down: 'nach unten' }),
 };
 export const SEP_PARTS = {
   kind: pick('Art', Object.fromEntries(Object.entries(SEPARATORS).map(([k, s]) => [k, s.label]))),
   size: num('Höhe', 0.5, 5, 0.1, 1),
+  open: bool('Am Mittelstück unterbrochen'),
 };
 export const FX_PARTS = {
   echoStyle: pick('Begleitlinie', { line: 'Linie', dots: 'Punkte', none: 'keine' }),
   gusset: pick('Zwickel', { drop: 'Tropfen', sprig: 'Zweig', dots: 'Punkte', none: 'keine' }),
 };
 export const MEDALLION_PARTS = {
-  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus' }),
-  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', none: 'keiner' }),
+  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus', arch: 'Spitzbogen' }),
+  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', feather: 'Feder', none: 'keiner' }),
 };
 
 const obj = (v) => (v && typeof v === 'object' ? v : {});
@@ -224,7 +256,7 @@ function cleanRow(raw) {
   const row = {
     type: 'motif',
     motif: r.motif,
-    role: ['main', 'filler', 'fringe'].includes(r.role) ? r.role : 'filler',
+    role: ['main', 'filler', 'fringe', 'trim'].includes(r.role) ? r.role : 'filler',
     ...cleanAll(ROW_PARTS, r),
     p: cleanParts(r.motif, r.p),
     fx: { ...cleanAll(FX_PARTS, fx), alt: cleanParts(r.motif, fx.alt) },

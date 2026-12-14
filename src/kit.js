@@ -102,7 +102,7 @@ export function createKit(root, api) {
         structure((kit) => {
           if (mode === 'swap') {
             const old = kit.rows[sel];
-            kit.rows[sel] = { ...newRow(key, { role: old.role, m: old.m, dir: old.dir }), line: old.line, shift: old.shift };
+            kit.rows[sel] = { ...newRow(key, { role: old.role, m: old.m, dir: old.dir }), line: old.line, shift: old.shift, width: old.width, overlap: old.overlap };
           } else {
             const at = sel === null ? kit.rows.length : sel + 1;
             kit.rows.splice(at, 0, newRow(key));

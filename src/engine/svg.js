@@ -43,6 +43,10 @@ export function dropPath(cx, ty, by, r, s = DROP_DEFAULT) {
   );
 }
 
+/** Hängender Tropfen: Spitze bei y = from, rundes Ende bei y = to (to < from, also nach außen). */
+export const hangDrop = (cx, from, to, r, filled = false) =>
+  g(path(dropPath(cx, to, from, r), filled), `rotate(180 ${n(cx)} ${n((from + to) / 2)})`);
+
 /** Halbkreis-Fläche (gefüllt) auf der Grundlinie by. */
 export function halfDisc(cx, by, r) {
   return `M${n(cx - r)} ${n(by)}A${n(r)} ${n(r)} 0 0 1 ${n(cx + r)} ${n(by)}Z`;

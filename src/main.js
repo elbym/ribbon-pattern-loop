@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 
@@ -13,6 +13,10 @@ const DEFAULTS = {
   stroke: 0.5,
   symmetric: false,
   length: 200,
+  // Kegelform: Umfang unten und Abstand der Messstellen in mm (Umfang oben = Länge)
+  cone: false,
+  lower: 190,
+  dist: 40,
   // Ornament-Optionen: Bitmaske in Reihenfolge von OPTIONS
   // Standard: Strichstärken, Begleitlinien, Organisch, Zwickel
   opts: 0b01001011,
@@ -70,7 +74,7 @@ tabs.forEach((t, i) => {
 });
 
 // --- Stil-Chips ------------------------------------------------------------
-const styleOrder = ['mehndi', 'lace', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
+const styleOrder = ['mehndi', 'lace', 'garter', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
 for (const key of styleOrder) {
   const b = document.createElement('button');
   b.className = 'chip';
@@ -80,10 +84,39 @@ for (const key of styleOrder) {
     pushState();
     state.style = key;
     state.kit = null;
+    // Strumpfband: Maße für den Oberschenkel vorschlagen, solange Länge und Dichte unberührt sind
+    if (key === 'garter' && state.length === DEFAULTS.length && state.repeats === DEFAULTS.repeats) {
+      $('length').value = state.length = 550;
+      $('repeats').value = state.repeats = 22;
+    }
     update();
     kit.reset();
   });
   $('styles').append(b);
+}
+
+// Vorlagen: fertige Startpunkte für das Strumpfband. „Zurück“ stellt auch Verspieltheit, Optionen und Spiegeln wieder her.
+for (const t of GARTER_PRESETS) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = t.label;
+  b.addEventListener('click', () => {
+    pushState();
+    const { complexity, opts, symmetric } = state;
+    Object.assign(histories.band.at(-1), { complexity, opts, symmetric });
+    const bit = 1 << OPTIONS.findIndex((o) => o.key === 'center');
+    Object.assign(state, { seed: t.seed, kit: null, complexity: 70, symmetric: false, opts: t.center ? opts | bit : opts & ~bit });
+    syncInputs();
+    update();
+    kit.reset();
+  });
+  $('presets').append(b);
+}
+/** Regler nachziehen, wenn sich der Zustand ohne sie geändert hat. */
+function syncInputs() {
+  $('complexity').value = state.complexity;
+  $('symmetric').checked = state.symmetric;
 }
 
 // --- Ornament-Schalter -------------------------------------------------------
@@ -217,6 +250,25 @@ bind('complexity', 'complexity', (v) => Math.max(0.001, Number(v)));
 bind('stroke', 'stroke');
 bind('length', 'length');
 
+// Kegelform. lower und dist werden beim Tippen begrenzt übernommen, Unfertiges (leer, 0) wird ignoriert.
+const CONE = { lower: [20, 1000], dist: [10, 300] };
+for (const [k, [min, max]] of Object.entries(CONE)) {
+  $(k).value = state[k];
+  $(k).addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if (!(v >= min && v <= max)) return;
+    state[k] = v;
+    update();
+  });
+}
+$('cone').checked = state.cone;
+$('cone').addEventListener('change', (e) => {
+  state.cone = e.target.checked;
+  // Vorschlag: 5 % schmaler, solange der Wert nicht zur Länge passt
+  if (state.cone && Math.abs(state.lower / state.length - 1) > 0.3) $('lower').value = state.lower = Math.round(state.length * 0.95);
+  update();
+});
+
 $('symmetric').checked = state.symmetric;
 $('symmetric').addEventListener('change', (e) => {
   state.symmetric = e.target.checked;
@@ -247,6 +299,7 @@ $('dice').addEventListener('click', () => {
 $('back').addEventListener('click', () => {
   if (!histories[mode].length) return;
   Object.assign(active(), histories[mode].pop());
+  syncInputs();
   update();
   resetKit();
 });
@@ -365,6 +418,13 @@ $('copy').addEventListener('click', async () => {
   setTimeout(() => (btn.textContent = 'SVG kopieren'), 1800);
 });
 
+// Drucken: A4-Seiten im Maßstab 1:1. In eingebetteten Ansichten (Claude-Artifact) ist der Druckdialog gesperrt.
+$('print').hidden = window.self !== window.top;
+$('print').addEventListener('click', () => {
+  $('pages').innerHTML = printPages(current.svg).join('');
+  window.print();
+});
+
 // Vorschau antippen = vergrößern (auf dem Handy seitlich scrollen)
 $('preview').addEventListener('click', () => $('preview').classList.toggle('zoom'));
 
@@ -409,6 +469,15 @@ function updateBand() {
     shapes: state.shapes,
     kit: state.kit,
   });
+  $('presetsField').hidden = state.style !== 'garter';
+  $('coneFields').hidden = !state.cone;
+  if (state.cone) {
+    const bent = bend(current, state);
+    $('coneHint').textContent = bent
+      ? 'Umfang oben = Länge, gemessen an der Oberkante des Bandes. Umfang unten im angegebenen Abstand darunter messen.'
+      : 'Mit diesen Maßen entsteht kein brauchbarer Bogen, gezeigt wird das gerade Band. Bitte Umfang und Abstand prüfen.';
+    if (bent) current = bent;
+  }
   $('kitHint').textContent = state.kit
     ? 'Eigener Aufbau. „Neu würfeln“ oder ein anderer Stil ersetzt ihn, mit ← kommt er zurück.'
     : 'Zeile antippen, um sie zu ändern. Das gewürfelte Muster ist nur der Startpunkt.';
@@ -446,6 +515,7 @@ function writeHash() {
       s: state.seed, st: state.style, r: state.repeats, c: Math.round(state.complexity),
       w: state.stroke, m: state.symmetric ? 1 : 0, l: state.length, o: state.opts,
     });
+    if (state.cone) p.set('k', `${state.lower},${state.dist}`);
     // Feder-Werte mit Präfix f; t = aktiver Reiter
     p.set('t', mode);
     for (const k of ['seed', ...Object.keys(FEATHER_PARAMS)]) p.set('f' + k, feather[k]);
@@ -491,6 +561,8 @@ function readHash() {
       stroke: +p.get('w'), symmetric: p.get('m') === '1', length: +p.get('l'),
       opts: p.has('o') ? +p.get('o') : undefined,
     };
+    const [lower, dist] = (p.get('k') || '').split(',').map(Number);
+    if (lower >= 20 && lower <= 1000 && dist >= 10 && dist <= 300) Object.assign(o, { cone: true, lower, dist });
     return Object.fromEntries(Object.entries(o).filter(([k, v]) => (k === 'symmetric' || k === 'opts' ? v !== undefined : v)));
   } catch {
     return {};

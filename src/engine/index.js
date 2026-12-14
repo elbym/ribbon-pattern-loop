@@ -2,7 +2,7 @@
 import { compose, describe, applyKit } from './compose.js';
 import { render, OPTIONS, ECHO_MOTIFS } from './render.js';
 export { compose, describe, render, OPTIONS, ECHO_MOTIFS };
-export { STYLES } from './styles.js';
+export { STYLES, GARTER_PRESETS } from './styles.js';
 import { cleanKit } from './kit.js';
 export { MOTIFS, GUSSET_BOX } from './motifs.js';
 export * from './kit.js';
@@ -14,6 +14,8 @@ export { FORMS, formsIn } from './shapes.js';
 export { archPath, paisleyUnit, PAISLEY_BODY } from './motifs.js';
 export { dropPath, dropCtrl, leafPath, leafCtrl } from './svg.js';
 export { smoothPath } from './geom.js';
+export { bend, coneMap } from './bend.js';
+export { printPages, PAGE } from './pages.js';
 
 export function generate({ seed, style, complexity, symmetric, length, repeats, strokeWidth, opts = {}, shapes = {}, kit = null }) {
   let design = compose({ seed, style, complexity, symmetric, organic: !!opts.organic });

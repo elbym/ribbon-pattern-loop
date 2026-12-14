@@ -79,6 +79,29 @@ STYLES.lace = {
   organic: { main: { lotus: 2 } },
 };
 
+// Strumpfband: Borte, Linie, Hauptmotiv, daran hängend die Girlande (Aufbau siehe compose.js). Ebenfalls nach "Gemischt".
+STYLES.garter = {
+  label: 'Strumpfband',
+  layout: 'garter',
+  main: { mandala: 4, heart: 4, arch: 4, scroll: 4, rosette: 5 },
+  small: { mandala: 3, heart: 2, drops: 2, lotus: 1 }, // kleines Motiv im Wechsel mit dem Hauptmotiv
+  fringe: { swag: 1 },
+  trim: { scallop: 1 },
+  seps: { single: 3, double: 2, thick: 2 },
+};
+
+// Fertige Startpunkte für das Strumpfband: Musternummern bei 70 % Verspieltheit. Ändert sich der Würfel in
+// garter() (compose.js), hier neue Nummern aussuchen; npm run check prüft das Hauptmotiv.
+export const GARTER_PRESETS = [
+  { label: 'Mandala', seed: 27, main: 'mandala' },
+  { label: 'Herzen', seed: 4, main: 'heart' },
+  { label: 'Netzbogen', seed: 11, main: 'arch' },
+  { label: 'Schnörkel & Ketten', seed: 8, main: 'scroll' },
+  { label: 'Mittelstück', seed: 26, main: 'scroll', center: true },
+  { label: 'Blumenspitze', seed: 31, main: 'rosette' },
+  { label: 'Sonnenscheiben', seed: 9, main: 'rosette' },
+];
+
 /** Motiv-Pool einer Rolle, mit organischen Formen wenn gewünscht. */
 export function pool(st, role, organic) {
   if (!organic || !st.organic?.[role]) return st[role];

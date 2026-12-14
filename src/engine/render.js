@@ -16,7 +16,7 @@ export const OPTIONS = [
   { key: 'offset', label: 'Versatz', hint: 'Zeilen um eine halbe Kachel verschoben' },
 ];
 
-export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock', 'mandala']);
+export const ECHO_MOTIFS = new Set(['scallop', 'arch', 'fan', 'drops', 'sunburst', 'diamonds', 'paisley', 'lotus', 'peacock', 'mandala', 'heart']);
 
 /**
  * @param {object} design         Ergebnis von compose()
@@ -100,8 +100,10 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     let edge = A.edge;
     if (opts.gussets && GUSSET_BOX[row.motif] && row.fx?.gusset !== 'none') edge = drawGusset(row.fx?.gusset || 'drop', tw, h, GUSSET_BOX[row.motif], ctx);
 
-    const off = ((opts.offset && motifIdx % 2 === 1 ? 0.5 : 0) + (row.shift || 0)) % 1 * tw;
-    motifIdx++;
+    // Die Borte (trim) zählt beim Versatz nicht mit, sonst hinge er davon ab, ob eine da ist
+    const trim = row.role === 'trim';
+    const off = ((opts.offset && !trim && motifIdx % 2 === 1 ? 0.5 : 0) + (row.shift || 0)) % 1 * tw;
+    if (!trim) motifIdx++;
 
     const med = row.role === 'main' && row.m === 1 ? medallion : null;
     // Punktgirlanden: jede Kachel entfällt, die in das Mittelstück hineinragt

@@ -113,6 +113,45 @@ export function distToPolyline(x, y, pts, closed = false) {
   return d;
 }
 
+/** Eingerollte Spirale um (cx, cy): Start beim Winkel a0 mit Radius r, dir = 1 gegen den Uhrzeigersinn, -1 im Uhrzeigersinn. */
+export function curlPts(cx, cy, r, turns, a0, dir, end = 0.15) {
+  const steps = Math.max(12, Math.round(turns * 28));
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = a0 + dir * t * turns * 2 * Math.PI;
+    const q = r * (1 - (1 - end) * t);
+    out.push([cx + q * Math.cos(a), cy - q * Math.sin(a)]);
+  }
+  return out;
+}
+
+/**
+ * Parallele Linien innerhalb geschlossener Konturen (gerade/ungerade: weitere Konturen wirken als Löcher).
+ * Schneidet geometrisch statt per clipPath. Liefert Strecken [[x, y], [x, y]].
+ * angle in rad; die Linien liegen symmetrisch um den Punkt origin.
+ */
+export function hatchIn(rings, spacing, angle, [ox, oy]) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const R = rings.map((r) => r.map(([x, y]) => [(x - ox) * c + (y - oy) * s, (y - oy) * c - (x - ox) * s]));
+  const vs = R.flat().map((p) => p[1]);
+  const out = [];
+  for (let k = Math.ceil(Math.min(...vs) / spacing - 0.5); (k + 0.5) * spacing < Math.max(...vs); k++) {
+    const v = (k + 0.5) * spacing;
+    const xs = [];
+    for (const r of R)
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [a, b] = [r[i], r[j]];
+        if (a[1] > v !== b[1] > v) xs.push(a[0] + ((v - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+      }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2)
+      if (xs[i + 1] - xs[i] > 0.3) out.push([xs[i], xs[i + 1]].map((u) => [ox + u * c - v * s, oy + u * s + v * c]));
+  }
+  return out;
+}
+
 /**
  * Dotwork: Punkte in einer Region streuen, dicht an der "grad"-Kante, nach innen ausdünnend.
  * region: { poly, holes?: [poly], grad?: polyline }

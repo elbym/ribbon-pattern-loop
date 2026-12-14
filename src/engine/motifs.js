@@ -26,10 +26,11 @@
 //   shapes      eigene Formen aus dem Form-Editor { arch, paisley, drop, leaf } (jeweils optional)
 
 import { n, path, circle, line, poly, g, dropPath, dropCtrl, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
-import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample } from './geom.js';
+import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample, hatchIn } from './geom.js';
 import { KNOT } from './knot.js';
 import { PEACOCK } from './feather.js';
 import { MANDALA, SWAG } from './lace.js';
+import { HEART } from './garter.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
@@ -41,6 +42,12 @@ export function echoDraw(pts, ctx) {
     return resample(pts, r * 3.4).map(([x, y]) => circle(x, y, r)).join('');
   }
   return ctx.thin(path(smoothPath(pts)));
+}
+
+/** Netzfüllung: zwei gekreuzte Linienscharen. Maschen bleiben innen mindestens 0,8 mm weit. */
+export function netLines(rings, spacing, origin, ctx) {
+  const s = Math.max(spacing, ctx.thinW + 0.8);
+  return [-1, 1].flatMap((d) => hatchIn(rings, s, d * 0.96, origin)).map(([a, b]) => line(...a, ...b)).join('');
 }
 
 function dropPts(cx, ty, by, r, shape) {
@@ -242,15 +249,16 @@ export const MOTIFS = {
       let lastAh = ah;
       let firstInner = null;
       for (let k = 1; k <= p.nest; k++) {
-        const s = 1 - (k * 0.62) / p.nest;
+        const s = 1 - (k * (p.net ? 0.3 : 0.62)) / p.nest; // mit Netz bleibt der innerste Bogen groß
         lastBw = bw * s;
         lastAh = ah * Math.pow(s, 0.8);
         if (k === 1) firstInner = [lastBw, lastAh];
         const isLast = k === p.nest;
         const d = archPath(cx, h, lastBw, lastAh, p.shape, cs);
-        out.push(isLast && p.filledInner ? path(d + 'Z', true) : ctx.thin(path(d)));
+        out.push(isLast && p.filledInner && !p.net ? path(d + 'Z', true) : ctx.thin(path(d)));
       }
-      if (!p.filledInner) {
+      if (p.net) out.push(ctx.thin(netLines([archPts(cx, h, lastBw, lastAh, p.shape, cs)], (2 * lastBw) / p.net, [cx, h], ctx)));
+      else if (!p.filledInner) {
         if (p.center === 'drop') out.push(path(dropPath(cx, h - lastAh * 0.75, h - sw * 1.5, lastBw * 0.4), true));
         else if (p.center === 'fan') out.push(fanShape(cx, h, Math.min(lastBw, lastAh) * 0.8, FAN_SMALL, ctx));
         else out.push(circle(cx, h - lastAh * 0.35, Math.max(lastBw * 0.22, sw)));
@@ -683,6 +691,7 @@ MOTIFS.knot = KNOT; // Keltische Knoten (eigene Datei knot.js)
 MOTIFS.peacock = PEACOCK; // Pfauenfeder (eigene Datei feather.js)
 MOTIFS.mandala = MANDALA; // Halb-Mandala fürs Spitzenband (lace.js)
 MOTIFS.swag = SWAG; // Punktgirlande (lace.js)
+MOTIFS.heart = HEART; // Herz fürs Strumpfband (garter.js)
 
 // ---------------------------------------------------------------------------
 // Zwickel: Zierelemente in den Lücken zwischen zwei Hauptmotiven (Option "Zwickel").

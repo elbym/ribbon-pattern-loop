@@ -79,6 +79,16 @@ STYLES.lace = {
   organic: { main: { lotus: 2 } },
 };
 
+// Strumpfband: Borte, Linie, Hauptmotiv, daran hängend die Girlande (Aufbau siehe compose.js). Ebenfalls nach "Gemischt".
+STYLES.garter = {
+  label: 'Strumpfband',
+  layout: 'garter',
+  main: { mandala: 4, heart: 4, arch: 4 },
+  fringe: { swag: 1 },
+  trim: { scallop: 1 },
+  seps: { single: 3, double: 2, thick: 2 },
+};
+
 /** Motiv-Pool einer Rolle, mit organischen Formen wenn gewünscht. */
 export function pool(st, role, organic) {
   if (!organic || !st.organic?.[role]) return st[role];

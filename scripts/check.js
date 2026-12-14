@@ -1,6 +1,7 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
 import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts } from '../src/engine/index.js';
+import { hatchIn, pointInPoly } from '../src/engine/geom.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
 const body = (svg) => svg.replace(/<desc>.*?<\/desc>/s, '');
@@ -25,8 +26,8 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
   for (const sizes of Object.keys(PARTS.swag.sizes.options))
     for (const rows of [1, 2])
       for (const w of [20, 23, 25])
-        for (const sw of [0.4, 0.5, 0.6]) {
-          const p = cleanParts('swag', { ...MOTIFS.swag.variant(createRng(1), 0.5), shape, sizes, rows, inner: 'none', edgeDot: false });
+        for (const sw of [0.4, 0.5, 0.6]) for (const inset of [0, 0.1]) {
+          const p = cleanParts('swag', { ...MOTIFS.swag.variant(createRng(1), 0.5), shape, sizes, rows, inset, inner: 'none', edgeDot: false });
           const t = MOTIFS.swag.draw(w, w * 0.6, p, { sw, thin: (s) => s });
           const read = (s, dx) => [...s.matchAll(/<circle cx="(.*?)" cy="(.*?)" r="(.*?)"/g)].map((m) => [+m[1] + dx, +m[2], +m[3]]);
           const dots = [...read(t.edge, 0), ...read(t.body, 0), ...read(t.edge, w), ...read(t.body, w)];
@@ -37,5 +38,17 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
               assert.ok(gap > 0.295, `Girlande zu eng: ${shape}/${sizes}/${rows} Reihen, Kachel ${w}, Linie ${sw}: ${gap.toFixed(2)} mm`);
             }
         }
+
+// 3. Netz: Linien bleiben in der Kontur und im Loch frei
+{
+  const box = (a, b) => [[a, a], [b, a], [b, b], [a, b]];
+  const lines = hatchIn([box(0, 10), box(4, 6)], 1, 0.96, [5, 5]);
+  assert.ok(lines.length > 10);
+  for (const [a, b] of lines)
+    for (let t = 0.02; t < 1; t += 0.04) {
+      const [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      assert.ok(pointInPoly(x, y, box(-0.01, 10.01)) && !pointInPoly(x, y, box(4.01, 5.99)), 'Netz ragt über die Kontur');
+    }
+}
 
 console.log('Alles in Ordnung.');

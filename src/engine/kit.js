@@ -32,6 +32,7 @@ export const PARTS = {
     filledInner: bool('Innerster Bogen schwarz'),
     finial: bool('Tropfen auf der Spitze'),
     edgeDot: bool('Punkt zwischen den Bögen'),
+    net: num('Netz (Maschen, 0 = aus)', 0, 8, 1, 0), // nicht in variant(): alte Seeds bleiben gleich
   },
   fan: {
     petals: num('Blätter', 3, 15, 1, 7),
@@ -118,6 +119,17 @@ export const PARTS = {
     inner: pick('Innen', { trio: 'drei Tropfen', drop: 'Tropfen', lens: 'Linse', none: 'leer' }),
     filled: bool('Tropfen schwarz'),
     edgeDot: bool('Punkt zwischen den Girlanden'),
+    // ab hier nicht in variant(): alte Seeds bleiben gleich
+    pendant: pick('Anhänger', { none: 'keiner', drop: 'Tropfen', diamond: 'Raute', flower: 'Blüte' }),
+    inset: num('Abstand zur Nachbargirlande', 0, 0.2, 0.01, 0.1),
+    space: num('Punktabstand', 1, 2, 0.05, 1),
+  },
+  heart: {
+    turns: num('Windungen der Spiralen', 0.6, 2.2, 0.1, 1.3),
+    nest: num('Innere Konturen', 0, 2, 1, 1),
+    center: pick('Mitte', { drop: 'Tropfen', dots: 'Punkte', none: 'leer' }),
+    between: pick('Zwischen den Herzen', { scales: 'Schuppen', drop: 'Tropfen', none: 'nichts' }),
+    eyelet: bool('Öse an der Spitze'),
   },
 };
 
@@ -224,7 +236,7 @@ function cleanRow(raw) {
   const row = {
     type: 'motif',
     motif: r.motif,
-    role: ['main', 'filler', 'fringe'].includes(r.role) ? r.role : 'filler',
+    role: ['main', 'filler', 'fringe', 'trim'].includes(r.role) ? r.role : 'filler',
     ...cleanAll(ROW_PARTS, r),
     p: cleanParts(r.motif, r.p),
     fx: { ...cleanAll(FX_PARTS, fx), alt: cleanParts(r.motif, fx.alt) },

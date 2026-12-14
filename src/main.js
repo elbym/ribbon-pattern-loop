@@ -70,7 +70,7 @@ tabs.forEach((t, i) => {
 });
 
 // --- Stil-Chips ------------------------------------------------------------
-const styleOrder = ['mehndi', 'lace', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
+const styleOrder = ['mehndi', 'lace', 'garter', 'celtic', 'deco', 'geometric', 'antik', 'mixed'];
 for (const key of styleOrder) {
   const b = document.createElement('button');
   b.className = 'chip';
@@ -80,6 +80,11 @@ for (const key of styleOrder) {
     pushState();
     state.style = key;
     state.kit = null;
+    // Strumpfband: Maße für den Oberschenkel vorschlagen, solange Länge und Dichte unberührt sind
+    if (key === 'garter' && state.length === DEFAULTS.length && state.repeats === DEFAULTS.repeats) {
+      $('length').value = state.length = 550;
+      $('repeats').value = state.repeats = 22;
+    }
     update();
     kit.reset();
   });

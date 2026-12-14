@@ -47,6 +47,7 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
   const sep = () => ({ type: 'sep', kind: rng.weighted(st.seps) });
 
   if (st.layout === 'lace') return lace();
+  if (st.layout === 'garter') return garter();
 
   const half = [];
   const main = motifRow('main', 1);
@@ -90,6 +91,37 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
       ? mirrorRows(half)
       : half.slice().reverse().map((r) => (r.type === 'motif' ? { ...r, dir: 'down' } : r));
     return finish(symmetric ? half : rows, rows);
+  }
+
+  // Strumpfband: (Borte,) Linie, Hauptmotiv, Girlande. Die Girlande ist um eine halbe Kachel versetzt und
+  // hängt dadurch an den Spitzen des Hauptmotivs. Gespiegelt liegt die Linie in der Mitte (ohne Borte).
+  function garter() {
+    // Feste Werte auch in die Wechselvariante (Rhythmus) schreiben
+    const set = (row, v) => ({ ...row, p: { ...row.p, ...v }, fx: { ...row.fx, echoStyle: 'line', alt: { ...row.fx.alt, ...v } } });
+    const line = sep();
+    let main = set(motifRow('main', 1), {});
+    if (main.motif === 'mandala') main = { ...set(main, { gap: rng.pick(['none', 'dot']) }), aspect: 0.5 }; // reicht so bis an den Rand
+    if (main.motif === 'arch')
+      main = { ...set(main, { shape: 'pointed', net: rng.int(4, 6), nest: rng.int(1, 2), finial: false }), aspect: rng.range(0.6, 0.8) };
+    const swag = {
+      ...set(motifRow('fringe', 1), {
+        inset: 0,
+        edgeDot: false,
+        pendant: rng.weighted({ drop: 4, diamond: 2, flower: 2, none: 1 }),
+        space: rng.pick([1, 1.2, 1.4]),
+        rows: c > 0.5 && rng.chance(0.4) ? 2 : 1,
+      }),
+      aspect: rng.range(0.68, 0.88),
+      shift: 0.5,
+    };
+    // Borte bewusst schlicht: Innenformen laufen bei dieser Größe zu
+    let trim = set(motifRow('trim', rng.int(4, 6)), { filled: false, inner: false, dots: false, center: 'none', edgeDrop: false });
+    trim = { ...trim, fx: { ...trim.fx, echoStyle: 'none', gusset: 'none' } };
+    const half = [swag, main, line];
+    if (symmetric) return finish(half, mirrorRows(half));
+    const down = (r) => ({ ...r, dir: 'down' });
+    const rows = [...(rng.chance(0.3 + c * 0.5) ? [trim] : []), line, down(main), down(swag)];
+    return finish(rows, rows);
   }
 
   function finish(base, rows) {

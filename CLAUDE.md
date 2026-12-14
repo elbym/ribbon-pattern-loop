@@ -155,8 +155,9 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - `bend.js` wirft bei unbekannten SVG-Elementen oder Pfadbefehlen. Neue Motive deckt `npm run check` mit ab.
 
 ### Vorschau auf der Haut (`limb.js`, `src/skin.js`)
-- Nimmt immer das **gerade** Band (`skin.setBand` vor `bend`). Die Kegelform gilt nur für die Schablone.
-- Vier Punkte `[a1, a2, b1, b2]`: a = Oberkante des Bandes, b = weiter vom Körper weg. Maßstab: sichtbare Breite = Länge / π.
+- Rendert ein eigenes, **gerades** Band für den Umfang der Stelle (`bandFor`), die Dichte wird mitskaliert: Motive behalten ihre
+  Größe in mm, auch wenn die Schablone eine andere Länge hat. Kegelform gilt nur für die Schablone.
+- Vier Punkte `[a1, a2, b1, b2]`: a = Oberkante des Bandes, b = weiter vom Körper weg. Maßstab: sichtbare Breite = Umfang / π.
 - Das Band wird einmal gerastert und in 180 Längsstreifen gezeichnet. Ziehen und Drehen rastert nicht neu.
 - Eigene Fotos nie speichern oder in den Link schreiben. Neue Stelle: Bild nach `src/photos/`, Eintrag in `PLACES`.
   Nur Ausschnitte ohne Gesicht und Logo, Quelle ins README.

@@ -8,28 +8,31 @@ import wade from './photos/wade.jpg';
 
 const $ = (id) => document.getElementById(id);
 
-// points: [a1, a2, b1, b2] im Bild (siehe limb.js), vom Körper weg. girth = typischer Umfang in mm
+// points: [a1, a2, b1, b2] im Bild (siehe limb.js), vom Körper weg. girth = typischer Umfang in mm (einstellbar)
 const PLACES = {
-  oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[376, 223], [813, 223], [433, 480], [797, 480]] },
-  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[256, 469], [296, 169], [456, 508], [486, 214]] },
-  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[261, 361], [236, 212], [506, 303], [486, 213]] },
+  oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[207, 292], [660, 30], [290, 398], [712, 146]] },
+  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[241, 315], [691, 315], [302, 562], [693, 562]] },
+  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[290, 248], [614, 248], [272, 630], [572, 630]] },
   wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[288, 468], [590, 468], [300, 668], [615, 668]] },
 };
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
 const MAX = 1600; // größte Kantenlänge eigener Fotos in Bildpunkten
 
 /**
- * @param {{ onView: (on: boolean) => void, setLength: (mm: number) => void }} cb
- * @returns {{ setBand: (band) => void, show: (on: boolean) => void }}  setBand bekommt immer das GERADE Band
+ * @param {{ onView: (on: boolean) => void, bandFor: (mm: number) => object, setLength: (mm: number) => void }} cb
+ *   bandFor liefert das GERADE Band für einen Umfang, mit unveränderter Größe der Motive in mm
+ * @returns {{ update: (length: number) => void, show: (on: boolean) => void }}  length = eingestellte Bandlänge
  */
-export function createSkin({ onView, setLength }) {
+export function createSkin({ onView, bandFor, setLength }) {
   const canvas = $('skinCanvas');
   const ctx = canvas.getContext('2d');
   const layer = document.createElement('canvas'); // nur das Band, wird danach mit dem Foto multipliziert
-  const views = {}; // je Ansicht: { label, girth, image, points, tilt, turn }
+  const views = {}; // je Ansicht: { girth, image, points, tilt, turn }
   let view = null; // null = flaches Muster
   let enabled = true; // false im Reiter „Einzelfeder“
+  let length = 0; // eingestellte Bandlänge; gezeichnet wird für view.girth
   let band = null;
+  let fresh = false; // band passt noch zu Muster und Umfang
   let tile = null; // gerastertes Band: { svg, width, canvas, pad }
   let busy = false;
   let frame = 0;
@@ -69,7 +72,9 @@ export function createSkin({ onView, setLength }) {
   }
 
   function draw() {
-    if (!on() || !band) return;
+    if (!on()) return;
+    if (!fresh) band = bandFor(view.girth);
+    fresh = true;
     const { image, points, tilt, turn } = view;
     if (canvas.width !== image.width || canvas.height !== image.height) {
       canvas.width = layer.width = image.width;
@@ -127,6 +132,8 @@ export function createSkin({ onView, setLength }) {
       c.setAttribute('aria-pressed', c.dataset.view === (key || ''));
     }
     if (view) {
+      fresh = false;
+      $('skinGirth').value = view.girth;
       $('skinTurn').value = view.turn;
       $('skinTilt').value = view.tilt;
       $('skinPoints').checked = key === 'eigen';
@@ -148,15 +155,15 @@ export function createSkin({ onView, setLength }) {
   }
 
   function hint() {
-    const { girth, label } = view;
-    const off = !!girth && !!band && Math.abs(band.width / girth - 1) > 0.25;
-    $('skinHint').textContent = !girth
-      ? 'Die vier Punkte auf die Ränder von Arm oder Bein ziehen, die oberen beiden auf die Oberkante des Bandes. Die Länge ist der Umfang dort. Dein Foto bleibt auf diesem Gerät.'
-      : off
-        ? `Das Band ist ${Math.round(band.width)} mm lang, hier sind etwa ${girth} mm Umfang üblich (${label}). Die Größe stimmt deshalb nicht.`
-        : 'Näherung: Muskeln und Perspektive werden nicht genau abgebildet.';
+    const { girth } = view;
+    const off = Math.abs(length - girth) >= 1;
+    $('skinHint').textContent =
+      (view === views.eigen
+        ? 'Die vier Punkte auf die Ränder von Arm oder Bein ziehen, die oberen beiden auf die Oberkante des Bandes. Den Umfang dort eintragen, dann stimmt die Größe. Dein Foto bleibt auf diesem Gerät. '
+        : 'Näherung: Muskeln und Perspektive werden nicht genau abgebildet. ') +
+      (off ? `Gezeigt wird das Muster für ${girth} mm Umfang, deine Schablone ist ${Math.round(length)} mm lang.` : '');
     $('skinFit').hidden = !off;
-    $('skinFit').textContent = `Länge auf ${girth} mm setzen`;
+    $('skinFit').textContent = `Schablone auf ${girth} mm Länge setzen`;
   }
 
   async function open(key) {
@@ -189,7 +196,7 @@ export function createSkin({ onView, setLength }) {
       image.getContext('2d').drawImage(bmp, 0, 0, image.width, image.height);
       bmp.close();
       const at = (x, y) => [x * image.width, y * image.height];
-      views.eigen = { label: 'Eigenes Foto', image, tilt: 10, turn: 0, points: [at(0.3, 0.4), at(0.7, 0.4), at(0.3, 0.65), at(0.7, 0.65)] };
+      views.eigen = { girth: views.eigen?.girth ?? length, image, tilt: 10, turn: 0, points: [at(0.3, 0.4), at(0.7, 0.4), at(0.3, 0.65), at(0.7, 0.65)] };
       if (wanted === 'eigen') select('eigen');
     } catch {
       $('skinError').textContent = 'Dieses Foto kann der Browser nicht öffnen. Bitte als JPG oder PNG versuchen.';
@@ -220,6 +227,13 @@ export function createSkin({ onView, setLength }) {
       view[key] = Number(e.target.value);
       sync();
     });
+  $('skinGirth').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if (!(v >= 50 && v <= 1000)) return; // Unfertiges beim Tippen ignorieren
+    view.girth = v;
+    fresh = false;
+    sync();
+  });
   $('skinPoints').addEventListener('change', sync);
   $('skinFit').addEventListener('click', () => setLength(view.girth));
 
@@ -267,8 +281,9 @@ export function createSkin({ onView, setLength }) {
 
   select(null);
   return {
-    setBand(b) {
-      band = b;
+    update(mm) {
+      length = mm;
+      fresh = false;
       if (on()) sync();
     },
     show(v) {

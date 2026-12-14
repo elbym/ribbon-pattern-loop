@@ -18,8 +18,8 @@ npm run build    # erzeugt dist/index.html (eine einzige Datei, läuft ohne Serv
 Unter dem Muster lässt sich das Band auf Oberschenkel, Oberarm, Unterarm, Wade oder einem eigenen Foto ansehen. Eigene
 Fotos bleiben im Browser und werden nicht hochgeladen. Die Vorschau ist eine Näherung, die Passform zeigt der Papierausdruck.
 
-Fotos (zugeschnitten, [Unsplash-Lizenz](https://unsplash.com/license)):
-Oberschenkel von [Inciclo](https://unsplash.com/photos/dGeJNL7Pl6o), Ober- und Unterarm von
+Fotos (zugeschnitten, [Unsplash-Lizenz](https://unsplash.com/license) bzw. [Pexels-Lizenz](https://www.pexels.com/license/)):
+Oberschenkel von [Jose Ángel Ruiz Olivares](https://www.pexels.com/photo/close-up-photo-of-woman-s-thigh-13586692/) (Pexels, aufgehellt), Ober- und Unterarm von
 [sina rezakhani](https://unsplash.com/photos/d1gQi0Jl05U) (aufgehellt), Wade von [Marcus Kern](https://unsplash.com/photos/iS7eGgyKYJc).
 
 ## Bedienung

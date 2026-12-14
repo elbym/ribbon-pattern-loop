@@ -64,11 +64,11 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
 
   const dotsFor = (regions, ctx, seed) => {
     if (!regions?.length) return '';
-    const r = Math.max(thinW * 0.6, 0.2);
-    const clear = ctx.sw * 0.5 + r + Math.max(0.3, r);
-    return regions
-      .map((reg, i) => stipple(reg, { seed: seed + i * 7, r, clear }).map(([x, yy]) => circle(x, yy, r)).join(''))
-      .join('');
+    // Feine Punkte ohne Kontur: 0,3 mm Durchmesser, nie dünner als die feine Linie
+    const r = Math.max(thinW / 2, 0.15);
+    const clear = ctx.sw * 0.5 + r + 0.25;
+    const dots = regions.flatMap((reg, i) => stipple(reg, { seed: seed + i * 7, r, clear })).map(([x, yy]) => circle(x, yy, r));
+    return dots.length ? `<g stroke="none">${dots.join('')}</g>` : '';
   };
 
   design.rows.forEach((row, ri) => {

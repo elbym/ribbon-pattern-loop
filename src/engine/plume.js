@@ -8,7 +8,7 @@
 
 import { createRng } from './rng.js';
 import { n } from './svg.js';
-import { cubicPts, join, smoothPath, resample, polyLength, pointInPoly, distToPolyline } from './geom.js';
+import { cubicPts, join, smoothPath, resample, polyLength, pointInPoly, distToPolyline, dotGrid } from './geom.js';
 
 const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
@@ -380,25 +380,26 @@ export function drawPlume({ length, rx, reach, curve, sw, gap, dotwork }, p, loo
     }
   }
 
-  /** Punktschattierung: tone(x, y) 0…1 steuert Dichte und Punktgröße. */
+  /** Punktschattierung: tone(x, y) 0…1 steuert den Abstand der Punkte, alle sind gleich fein. */
   function shade(poly, tone, polys) {
     // Hüllrechtecke sparen die teure Punkt-in-Polygon-Prüfung
     const boxes = polys.map((b) => [b, Math.min(...b.map((q) => q[0])), Math.max(...b.map((q) => q[0])), Math.min(...b.map((q) => q[1])), Math.max(...b.map((q) => q[1]))]);
     const xs = poly.map((q) => q[0]);
     const ys = poly.map((q) => q[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const rMin = Math.max(hw, 0.15);
-    const tries = Math.min(14000, ((x1 - x0) * (y1 - y0)) / 0.06);
+    const r = Math.max(hw, 0.15);
+    const near = 2 * r + CLEAR;
+    const grid = dotGrid(near);
+    const tries = Math.min(25000, (((x1 - x0) * (y1 - y0)) / (near * near)) * 14);
     for (let i = 0; i < tries; i++) {
       const x = lerp(x0, x1, rng.next());
       const y = lerp(y0, y1, rng.next());
-      const luck = rng.next();
-      if (luck > 0.003 + 0.6 * Math.pow(p.shade * 1.4, 3) || !ink.free(x, y, rMin, '-') || !pointInPoly(x, y, poly)) continue;
-      if (boxes.some(([b, l, r, t, d]) => x > l && x < r && y > t && y < d && pointInPoly(x, y, b))) continue;
-      const t = clamp(tone(x, y)) * p.shade * 1.4;
-      if (luck > 0.003 + 0.6 * t * t * t) continue;
-      const r = rMin * lerp(0.95, 2, clamp(t));
-      if (ink.free(x, y, r, '-')) dot(x, y, r, 'dots');
+      if (grid.taken(x, y, near) || !ink.free(x, y, r, '-') || !pointInPoly(x, y, poly)) continue;
+      if (boxes.some(([b, l, rt, t, d]) => x > l && x < rt && y > t && y < d && pointInPoly(x, y, b))) continue;
+      const t = clamp(clamp(tone(x, y)) * p.shade * 1.4);
+      if (t < 0.15 || grid.taken(x, y, near * (1 + 3.5 * Math.pow(1 - t, 1.3)))) continue;
+      grid.add(x, y);
+      dot(x, y, r, 'dots');
     }
   }
 

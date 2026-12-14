@@ -2,6 +2,7 @@
 import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
+import { createSkin } from './skin.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,6 +42,21 @@ const pushState = () => {
 };
 let current = null;
 
+// --- Vorschau auf der Haut -----------------------------------------------------
+const skin = createSkin({
+  onView(on) {
+    $('preview').hidden = on;
+    $('tap').textContent = on ? '· Band ziehen zum Verschieben' : '· Antippen zum Zoomen';
+  },
+  /** Länge übernehmen und die Dichte mitziehen, damit die Kacheln etwa gleich groß bleiben. */
+  setLength(mm) {
+    state.repeats = Math.max(3, Math.min(24, Math.round((state.repeats * mm) / state.length)));
+    state.length = mm;
+    for (const k of ['length', 'repeats']) $(k).value = state[k];
+    update();
+  },
+});
+
 // --- Reiter Band / Einzelfeder ------------------------------------------------
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function showMode() {
@@ -54,6 +70,7 @@ function showMode() {
   $('bandHint').hidden = mode !== 'band';
   $('preview').classList.toggle('tall', mode === 'feder');
   $('preview').classList.remove('zoom');
+  skin.show(mode === 'band');
 }
 tabs.forEach((t, i) => {
   t.addEventListener('click', () => {
@@ -469,6 +486,7 @@ function updateBand() {
     shapes: state.shapes,
     kit: state.kit,
   });
+  skin.setBand(current); // das gerade Band, die Kegelform ist nur für die Schablone
   $('presetsField').hidden = state.style !== 'garter';
   $('coneFields').hidden = !state.cone;
   if (state.cone) {

@@ -1,7 +1,7 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
-import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, printPages } from '../src/engine/index.js';
-import { hatchIn, pointInPoly } from '../src/engine/geom.js';
+import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
+import { stipple, hatchIn, pointInPoly } from '../src/engine/geom.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
 const body = (svg) => svg.replace(/<desc>.*?<\/desc>/s, '');
@@ -42,6 +42,26 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
 // Vorlagen: Die Nummern ergeben noch das versprochene Hauptmotiv
 for (const t of GARTER_PRESETS)
   assert.ok(compose({ seed: t.seed, style: 'garter', complexity: 0.7 }).rows.some((r) => r.role === 'main' && r.motif === t.main), `Vorlage ${t.label}`);
+
+// Dotwork: zwischen zwei Punkten bleiben mindestens 0,3 mm Haut
+{
+  const r = 0.15;
+  const dots = stipple({ poly: [[0, 0], [20, 0], [20, 20], [0, 20]] }, { seed: 1, r, clear: 0.6 });
+  assert.ok(dots.length > 100);
+  dots.forEach(([x, y], i) => dots.slice(i + 1).forEach(([a, b]) => assert.ok(Math.hypot(a - x, b - y) >= 2 * r + 0.3 - 1e-9, 'Dotwork zu dicht')));
+}
+
+// Vorschau auf der Haut: Rand trifft die Punkte, Maßstab = sichtbare Breite · π / Umfang, Wölbung nur entlang der Achse
+{
+  const pts = [[100, 50], [300, 50], [120, 250], [280, 250]];
+  const m = limb(pts, 0.2, 500);
+  const near = (p, q) => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6, `${p} statt ${q}`);
+  near(m.point(-Math.PI / 2, 0), pts[0]);
+  near(m.point(Math.PI / 2, 0), pts[1]);
+  near(m.point(Math.PI / 2, 200 / m.px), pts[3]);
+  near(m.point(0, 0), [200, 70]);
+  assert.ok(Math.abs(m.px - (200 * Math.PI) / 500) < 1e-9);
+}
 
 // 3. Netz: Linien bleiben in der Kontur und im Loch frei
 {

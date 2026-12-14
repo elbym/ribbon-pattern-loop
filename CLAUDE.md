@@ -37,6 +37,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   lace.js          Spitzenband: Motive `mandala` (Halb-Mandala) und `swag` (Punktgirlande)
   garter.js        Strumpfband: Motive `heart`, `scroll`, `rosette`
   bend.js          Kegelform: biegt das fertige SVG zum Bogen (ohne DOM)
+  limb.js          Vorschau auf der Haut: Band -> Zylinder im Foto (nur Geometrie)
   pages.js         A4-Druckseiten mit Passkreuzen
   feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
   kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
@@ -49,6 +50,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
 index.html         Markup der Oberfläche (IDs werden in main.js angesprochen)
 src/main.js        Oberfläche, Regler, Export
 src/kit.js         Baukasten-Oberfläche (Zeilenliste, Motivauswahl, Regler aus PARTS)
+src/skin.js        Vorschau auf der Haut (Canvas, Fotos, Anfasser)
+src/photos/        zugeschnittene Unsplash-Fotos (Quellen im README)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
@@ -78,7 +81,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 |---|---|---|
 | Strichstärken (`weight`) | Hauptzeilen 1,5 × Linie, Innendetails dünn (`ctx.thin()`) | render.js, Motive |
 | Begleitlinien (`echo`) | Hauptform um `ctx.echoGap` eingerückt, außen Linie oder Punktreihe (`echoDraw`) | Motive in `ECHO_MOTIFS` |
-| Dotwork (`dotwork`) | Motive liefern `regions`, render.js streut Punkte (`stipple`) | geom.js |
+| Dotwork (`dotwork`) | Motive liefern `regions`, render.js setzt feine, gleich große Punkte (`stipple`): Verlauf nur über den Abstand, nie unter 0,3 mm | geom.js |
 | Organisch (`organic`) | Paisley, Lotus, Ranke, Blätter kommen in die Motiv-Pools (`styles.js` → `organic`) | compose.js |
 | Rhythmus (`rhythm`) | Hauptzeile wechselt zwischen `p` und `fx.alt` (Paisley: gespiegelt) | render.js |
 | Mittelstück (`center`) | Fächer bzw. Lotus ersetzt 2–3 Mittelkacheln, darunter ein Anhänger | render.js |
@@ -150,6 +153,13 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Vorlagen-Knöpfe: `GARTER_PRESETS` (styles.js) sind Musternummern. Nach Änderungen am Würfel in `garter()` neue aussuchen.
 - Trennlinie `open`: am Mittelstück unterbrochen.
 - `bend.js` wirft bei unbekannten SVG-Elementen oder Pfadbefehlen. Neue Motive deckt `npm run check` mit ab.
+
+### Vorschau auf der Haut (`limb.js`, `src/skin.js`)
+- Nimmt immer das **gerade** Band (`skin.setBand` vor `bend`). Die Kegelform gilt nur für die Schablone.
+- Vier Punkte `[a1, a2, b1, b2]`: a = Oberkante des Bandes, b = weiter vom Körper weg. Maßstab: sichtbare Breite = Länge / π.
+- Das Band wird einmal gerastert und in 180 Längsstreifen gezeichnet. Ziehen und Drehen rastert nicht neu.
+- Eigene Fotos nie speichern oder in den Link schreiben. Neue Stelle: Bild nach `src/photos/`, Eintrag in `PLACES`.
+  Nur Ausschnitte ohne Gesicht und Logo, Quelle ins README.
 
 ### Pfauenfeder (`feather.js`)
 - `drawFeather()` zeichnet die Band-Kachel und den Look „Klassisch“ der Einzelfeder.

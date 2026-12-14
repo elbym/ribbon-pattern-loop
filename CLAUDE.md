@@ -51,7 +51,7 @@ index.html         Markup der Oberfläche (IDs werden in main.js angesprochen)
 src/main.js        Oberfläche, Regler, Export
 src/kit.js         Baukasten-Oberfläche (Zeilenliste, Motivauswahl, Regler aus PARTS)
 src/skin.js        Vorschau auf der Haut (Canvas, Fotos, Anfasser)
-src/photos/        zugeschnittene Unsplash-Fotos (Quellen im README)
+src/photos/        zugeschnittene Fotos von Unsplash und Pexels (Quellen im README)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
@@ -65,6 +65,7 @@ scripts/render.js  Beispielbilder für visuelle Kontrolle
 - `edge`-Elemente liegen genau auf der Kachelgrenze und werden zusätzlich am Bandende gezeichnet.
 - `compose()` würfelt nur Struktur und Varianten. Länge, Dichte und Linienstärke wirken erst in `render()`,
   deshalb bleibt das Muster gleich, wenn man an diesen Reglern dreht. **Diese Trennung beibehalten.**
+- Ungespiegelte Bänder hängen: Abschluss oben, Hauptmotiv unten mit der Spitze nach unten (`flipRows` in compose.js).
 - Die Reihenfolge der `rng`-Aufrufe in `compose()` bestimmt das Ergebnis. Änderungen dort verändern alle
   bisherigen Seed-Nummern; das ist okay, aber bewusst entscheiden.
 

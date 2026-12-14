@@ -75,6 +75,9 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     } else if (rows[rows.length - 1].type === 'sep' && rng.chance(0.5)) {
       rows[rows.length - 1] = { type: 'sep', kind: 'double' };
     }
+    // Gewürfelt wird vom Hauptmotiv aus. Getragen hängt es nach unten: Abschluss oben, Hauptmotiv unten.
+    rows = flipRows(rows);
+    return finish(rows, rows);
   }
 
   return finish(half, rows);
@@ -157,11 +160,11 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
   }
 }
 
+/** Stellt eine Zeilenfolge auf den Kopf. */
+const flipRows = (rows) => rows.slice().reverse().map((r) => (r.type === 'motif' ? { ...r, dir: r.dir === 'up' ? 'down' : 'up' } : r));
+
 /** Spiegelt eine Zeilenfolge an ihrer letzten Zeile (die Achse kommt nur einmal vor). */
-export const mirrorRows = (base) => [
-  ...base,
-  ...base.slice(0, -1).reverse().map((r) => (r.type === 'motif' ? { ...r, dir: r.dir === 'up' ? 'down' : 'up' } : r)),
-];
+export const mirrorRows = (base) => [...base, ...flipRows(base.slice(0, -1))];
 
 /** Ersetzt den gewürfelten Aufbau durch einen eigenen aus dem Baukasten (geprüftes kit aus cleanKit). */
 export const applyKit = (design, kit) => ({

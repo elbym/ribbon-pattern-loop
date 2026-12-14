@@ -74,7 +74,9 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   design.rows.forEach((row, ri) => {
     if (row.type === 'sep') {
       const h = separatorHeight(row.kind, sw, w, row.size);
-      parts.push(`<g transform="translate(0 ${n(y)})">${drawSeparator(row.kind, L, h, sw)}</g>`);
+      // Äußere Linien können am Mittelstück unterbrochen sein, sonst laufen sie quer hindurch
+      const spans = row.open && medallion ? [[0, medallion.cx - medallion.R], [medallion.cx + medallion.R, L]] : [[0, L]];
+      for (const [a, b] of spans) parts.push(`<g transform="translate(${n(a)} ${n(y)})">${drawSeparator(row.kind, b - a, h, sw)}</g>`);
       y += h;
       bottom = Math.max(bottom, y);
       return;
@@ -131,7 +133,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
         content += inset ? g(b, `translate(${n(inset)} 0)`) : b;
       }
       const edgeVisible = x >= -1e-6 && x <= L + 1e-6;
-      const skipEdge = (med && Math.abs(x - med.cx) < med.R * 0.9) || (under && Math.abs(x - under.cx) < under.R * 0.9 + Math.max(0, reach - tw / 2));
+      const skipEdge = (med && Math.abs(x - med.cx) < med.R * (A.wideEdge ? 1.1 : 0.9)) || (under && Math.abs(x - under.cx) < under.R * 0.9 + Math.max(0, reach - tw / 2));
       if (edge && edgeVisible && !skipEdge) content += edge;
       if (content) tiles += `<g transform="translate(${n(x)} 0)">${content}</g>`;
     }
@@ -157,7 +159,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       if (firstMedallionX === null) firstMedallionX = med.cx;
       // Darunter nur ausgesparte Girlanden: Der Anhänger hängt direkt an der Spitze statt an der Bandunterkante
       const below = design.rows.slice(ri + 1);
-      if (row.dir === 'down' && below.every((r) => r.type === 'motif' && (r.motif === 'swag' || r.overlap))) tipY = y + medH;
+      if (row.dir === 'down' && below.every((r) => r.open || r.motif === 'swag' || r.overlap)) tipY = y + medH;
     }
     bottom = Math.max(bottom, y + h);
     y = bottom - (row.dir === 'up' && ri < design.rows.length - 1 ? overlap : 0);

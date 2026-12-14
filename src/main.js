@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, bend, printPages, describe, compose, STYLES, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 
@@ -93,6 +93,30 @@ for (const key of styleOrder) {
     kit.reset();
   });
   $('styles').append(b);
+}
+
+// Vorlagen: fertige Startpunkte für das Strumpfband. „Zurück“ stellt auch Verspieltheit, Optionen und Spiegeln wieder her.
+for (const t of GARTER_PRESETS) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = t.label;
+  b.addEventListener('click', () => {
+    pushState();
+    const { complexity, opts, symmetric } = state;
+    Object.assign(histories.band.at(-1), { complexity, opts, symmetric });
+    const bit = 1 << OPTIONS.findIndex((o) => o.key === 'center');
+    Object.assign(state, { seed: t.seed, kit: null, complexity: 70, symmetric: false, opts: t.center ? opts | bit : opts & ~bit });
+    syncInputs();
+    update();
+    kit.reset();
+  });
+  $('presets').append(b);
+}
+/** Regler nachziehen, wenn sich der Zustand ohne sie geändert hat. */
+function syncInputs() {
+  $('complexity').value = state.complexity;
+  $('symmetric').checked = state.symmetric;
 }
 
 // --- Ornament-Schalter -------------------------------------------------------
@@ -275,6 +299,7 @@ $('dice').addEventListener('click', () => {
 $('back').addEventListener('click', () => {
   if (!histories[mode].length) return;
   Object.assign(active(), histories[mode].pop());
+  syncInputs();
   update();
   resetKit();
 });
@@ -444,6 +469,7 @@ function updateBand() {
     shapes: state.shapes,
     kit: state.kit,
   });
+  $('presetsField').hidden = state.style !== 'garter';
   $('coneFields').hidden = !state.cone;
   if (state.cone) {
     const bent = bend(current, state);

@@ -101,7 +101,7 @@ export const HEART = {
       const outer = join(mirror(L).reverse(), L);
       regions.push({ poly: join(outer, nest[0].slice().reverse()), grad: outer });
     }
-    return { body: out.join(''), edge: ed.join(''), regions };
+    return { body: out.join(''), edge: ed.join(''), regions, wideEdge: p.between === 'scales' }; // Schuppen ragen weit in die Nachbarkacheln
   },
 };
 

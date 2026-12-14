@@ -210,6 +210,7 @@ export const ROW_PARTS = {
 export const SEP_PARTS = {
   kind: pick('Art', Object.fromEntries(Object.entries(SEPARATORS).map(([k, s]) => [k, s.label]))),
   size: num('Höhe', 0.5, 5, 0.1, 1),
+  open: bool('Am Mittelstück unterbrochen'),
 };
 export const FX_PARTS = {
   echoStyle: pick('Begleitlinie', { line: 'Linie', dots: 'Punkte', none: 'keine' }),

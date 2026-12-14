@@ -1,6 +1,6 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
-import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, OPTIONS, bend, coneMap, printPages } from '../src/engine/index.js';
+import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, printPages } from '../src/engine/index.js';
 import { hatchIn, pointInPoly } from '../src/engine/geom.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
@@ -38,6 +38,10 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
               assert.ok(gap > 0.295, `Girlande zu eng: ${shape}/${sizes}/${rows} Reihen, Spannweite ${span}, Kachel ${w}, Linie ${sw}: ${gap.toFixed(2)} mm`);
             }
         }
+
+// Vorlagen: Die Nummern ergeben noch das versprochene Hauptmotiv
+for (const t of GARTER_PRESETS)
+  assert.ok(compose({ seed: t.seed, style: 'garter', complexity: 0.7 }).rows.some((r) => r.role === 'main' && r.motif === t.main), `Vorlage ${t.label}`);
 
 // 3. Netz: Linien bleiben in der Kontur und im Loch frei
 {

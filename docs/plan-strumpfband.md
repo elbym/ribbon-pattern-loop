@@ -17,6 +17,11 @@ Stufe 2 macht aus dem Muster eine brauchbare Oberschenkel-Schablone (Kegelform, 
 
 Jede Stufe ist für sich nutzbar und wird einzeln gemergt. Ein Push auf `main` veröffentlicht die App.
 
+**Stand:** Stufe 0 bis 5 und die Vorlagen sind umgesetzt (Branch `strumpfband`). Offen ist nur die Prüfung auf Papier: Schablone
+ausdrucken, zusammenkleben, nachmessen. Abweichungen vom Plan: Die Vorlagen sind Musternummern (`GARTER_PRESETS`) statt
+Baukasten-Daten, und statt eines Schalters nur für die Ansicht gilt „Kegelform“ für Vorschau, Export und Druck. Statt
+`spill` meldet die Girlande `span`.
+
 ## Leitplanken
 
 - **Alte Muster bleiben gleich**, außer den beiden Korrekturen in Stufe 0. Neue Felder in bestehenden Motiven werden
@@ -35,22 +40,22 @@ Jede Stufe ist für sich nutzbar und wird einzeln gemergt. Ein Push auf `main` v
 ## Stufe 0: Vorbereitung und Korrekturen
 
 - [x] `tmp/` in `.gitignore` eintragen (fremde Fotos gehören nicht ins Repo).
-- [ ] **`scripts/render.js`:** Länge und Dichte als 5. und 6. Argument annehmen (Standard 200 und 8).
-- [ ] **`scripts/check.js`** (`npm run check`), ohne Test-Framework, bricht bei Fehlern ab:
+- [x] **`scripts/render.js`:** Länge und Dichte als 5. und 6. Argument annehmen (Standard 200 und 8).
+- [x] **`scripts/check.js`** (`npm run check`), ohne Test-Framework, bricht bei Fehlern ab:
   - Gewürfeltes Muster und dasselbe nach `kitFrom()` rendern gleich, abgesehen von `<desc>` und Rundung. `cleanKit`
     rundet Werte, deshalb sind Abweichungen unter 0,02 mm erlaubt.
   - Zwischen zwei Girlandenpunkten bleiben mindestens 0,3 mm frei, bei 20 bis 25 mm Kachelbreite und 0,4 bis 0,6 mm Linie.
-- [ ] Vergleichsstand für alle Stile rendern, siehe „Prüfung“.
+- [x] Vergleichsstand für alle Stile rendern, siehe „Prüfung“.
 
 Dann zwei Korrekturen als **eigene Commits**. Sie ändern bewusst alte Muster im Stil „Spitze“. Danach einen neuen
 Vergleichsstand rendern.
 
-- [ ] **Punktabstand der Girlande** (`SWAG` in `lace.js`). Heute bleiben bei 0,5 mm Linie zwischen normalen Punkten nur
+- [x] **Punktabstand der Girlande** (`SWAG` in `lace.js`). Heute bleiben bei 0,5 mm Linie zwischen normalen Punkten nur
   ca. 0,13 mm, am Scheitel überlappen sie.
   - Schrittweite mindestens Summe der beiden Radien + Linienstärke + 0,3 mm. Maßgeblich ist das größte Nachbarpaar
     der gewählten Punktgröße. Anzahl der Punkte abrunden.
   - Neben dem Scheitelpunkt liegen linker und rechter Punkt bei steilem V eng beieinander: zu nahe Punkte weglassen.
-- [ ] **Girlande und Mittelstück** (`render.js`). Bei gespiegelten Bändern läuft die obere Girlande durch das
+- [x] **Girlande und Mittelstück** (`render.js`). Bei gespiegelten Bändern läuft die obere Girlande durch das
   Mittelstück, weil sie vor ihm an der Reihe ist. Versetzte Girlanden stoßen seitlich an.
   - Lage des Mittelstücks **vor** der Zeilenschleife bestimmen, sie hängt nur von Länge und Dichte ab.
   - Jede Girlandenkachel weglassen, die in das Mittelstück hineinragt: Abstand der Mitten − halbe Kachelbreite < Radius.
@@ -142,19 +147,19 @@ ohne Versatz schließt.
 
 ## Stufe 3: Schnörkel, mehrstufige Ketten, Motivwechsel
 
-- [ ] **Motiv `scroll`** (`garter.js`): gespiegelte C- und S-Ranken aus `curlPts()`, Blattfächer, Zierspitze oben.
-- [ ] **Zeilenwert `overlap`** in `ROW_PARTS` (0 … 1,5 Kachelbreiten, Standard 0): schiebt die Zeile in ihre Nachbarzeile.
+- [x] **Motiv `scroll`** (`garter.js`): gespiegelte C- und S-Ranken aus `curlPts()`, Blattfächer, Zierspitze oben.
+- [x] **Zeilenwert `overlap`** in `ROW_PARTS` (0 … 1,5 Kachelbreiten, Standard 0): schiebt die Zeile in ihre Nachbarzeile.
   - Richtung immer **zur eigenen Grundlinie**: bei `down` nach oben, bei `up` nach unten. Beim Spiegeln dreht sich `dir`
     um, deshalb bleibt das Band ohne Sonderfall symmetrisch.
   - `down`: `y` vor dem Zeichnen verringern. `up`: danach. Ohne Nachbarzeile auf dieser Seite wirkungslos.
   - `minY`/`maxY` je Zeile mitführen, damit die viewBox nichts abschneidet.
-- [ ] **Zeilenwert `width`** in `ROW_PARTS` (0,3 … 1, Standard 1): zeichnet das Motiv schmaler, mittig in seiner Kachel.
+- [x] **Zeilenwert `width`** in `ROW_PARTS` (0,3 … 1, Standard 1): zeichnet das Motiv schmaler, mittig in seiner Kachel.
   - Zwei überlappende Zeilen, eine mit `shift = 0.5`, ergeben „groß und klein im Wechsel“, auch mit verschiedenen Motiven.
     Das klappt auch bei ungerader Dichte und braucht keine Sonderprüfung für ein zweites Motiv.
-- [ ] Beide Werte beim Motivtausch im Baukasten übernehmen (`src/kit.js`, wie `line` und `shift`).
-- [ ] **Gekreuzte Ketten:** `SWAG` bekommt `span` (1 oder 2 Kacheln, Standard 1). Mehrere Stufen sind zwei Girlandenzeilen
+- [x] Beide Werte beim Motivtausch im Baukasten übernehmen (`src/kit.js`, wie `line` und `shift`).
+- [x] **Gekreuzte Ketten:** `SWAG` bekommt `span` (1 oder 2 Kacheln, Standard 1). Mehrere Stufen sind zwei Girlandenzeilen
   mit `overlap`. Die Regel zum Freihalten des Mittelstücks muss `span` berücksichtigen.
-- [ ] **Überstand an der Naht:** `render.js` zeichnet nur Kacheln, die selbst im Band liegen. Ketten mit `span = 2` ragen in
+- [x] **Überstand an der Naht:** `render.js` zeichnet nur Kacheln, die selbst im Band liegen. Ketten mit `span = 2` ragen in
   die Nachbarkachel. `draw()` liefert dafür `spill: true`, dann werden auch die Kacheln direkt vor und nach dem Band
   gezeichnet. Das Abschneiden übernimmt der vorhandene Band-Ausschnitt.
 
@@ -162,24 +167,24 @@ ohne Versatz schließt.
 
 ## Stufe 4: Mittelstück
 
-- [ ] **Spitze Form:** `MEDALLION_PARTS.kind` um `arch` erweitern (vorhandener Bogen, auch mit Netz). Die Werte in
+- [x] **Spitze Form:** `MEDALLION_PARTS.kind` um `arch` erweitern (vorhandener Bogen, auch mit Netz). Die Werte in
   `finish()` **nach** allen bisherigen `fx`-Aufrufen würfeln, sonst ändern sich alte Muster.
-- [ ] **Anhänger an der Spitze:** Er hängt heute an der Bandunterkante und schwebt deshalb frei unter dem Mittelstück.
+- [x] **Anhänger an der Spitze:** Er hängt heute an der Bandunterkante und schwebt deshalb frei unter dem Mittelstück.
   Zeigt das Mittelstück nach unten und liegen darunter nur Girlanden, soll er an dessen Spitze beginnen. Das ändert alte
   „Spitze“-Bänder mit Mittelstück.
-- [ ] **Anhänger Feder**, möglichst mit `drawFeather()` aus `feather.js`. Nur in `MEDALLION_PARTS.pendant`, nicht in den
+- [x] **Anhänger Feder**, möglichst mit `drawFeather()` aus `feather.js`. Nur in `MEDALLION_PARTS.pendant`, nicht in den
   Würfel aufnehmen.
 
 **Fertig, wenn:** ein Band wie in F mit regelmäßigen Seiten und spitzem Mittelstück entsteht.
 
 ## Stufe 5: Rosette und Blumenspitze
 
-- [ ] **Motiv `rosette`** (`garter.js`): volle Blüte in Aufsicht mit 2 bis 3 Blattkränzen. Verdeckte Linien wie beim
+- [x] **Motiv `rosette`** (`garter.js`): volle Blüte in Aufsicht mit 2 bis 3 Blattkränzen. Verdeckte Linien wie beim
   Mandala über die Hüllkurve weglassen, hier über den vollen Kreis. Mit breiten Blättern eine Blume (E), mit Ringen und
   Strahlen eine Sonnenscheibe (G).
-- [ ] **Netzgrund** als Feld der Rosette: `hatchIn()` mit der Blütenkontur als Loch, plus etwas Abstand zur Kontur.
-- [ ] **Bogenkante** unten mit Innenbögen und kurzen Fransen.
-- [ ] Auswahl im Stil „Strumpfband“ oder eigener Stil: erst nach den ersten Ergebnissen entscheiden.
+- [x] **Netzgrund** als Feld der Rosette: `hatchIn()` mit der Blütenkontur als Loch, plus etwas Abstand zur Kontur.
+- [x] **Bogenkante** unten mit Innenbögen und kurzen Fransen.
+- [x] Auswahl im Stil „Strumpfband“ oder eigener Stil: erst nach den ersten Ergebnissen entscheiden.
 
 **Fertig, wenn:** E bei 550 mm Länge und 0,4 mm Linie lesbar bleibt und kein Netz zuläuft.
 

@@ -2,7 +2,7 @@
 import { compose, describe, applyKit } from './compose.js';
 import { render, OPTIONS, ECHO_MOTIFS } from './render.js';
 export { compose, describe, render, OPTIONS, ECHO_MOTIFS };
-export { STYLES } from './styles.js';
+export { STYLES, GARTER_PRESETS } from './styles.js';
 import { cleanKit } from './kit.js';
 export { MOTIFS, GUSSET_BOX } from './motifs.js';
 export * from './kit.js';

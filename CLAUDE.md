@@ -16,14 +16,14 @@ npm install
 npm run dev              # Entwicklungsserver (auch im WLAN erreichbar, fürs Handy)
 npm run build            # dist/index.html – EINE Datei, JS+CSS eingebettet
 npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rsvg-convert da ist)
-                         # Argumente: [stil] [anzahl] [startSeed] [optionen]; je Seed 3 Varianten
+                         # Argumente: [stil] [anzahl] [startSeed] [optionen] [länge] [dichte]; je Seed 3 Varianten
 npm run render -- feder 4 1      # Einzelfedern
 ```
 
 `npm run check` prüft Baukasten = Würfel, Punktabstände, Netz und Kegelform. Sonst gibt es **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
 (läuft auch ohne `npm install`): vor der Änderung rendern, `out/` wegkopieren, danach erneut rendern und mit
-`diff -r` vergleichen. Einmal ohne Optionen und einmal mit `all` prüfen. Das Skript nutzt immer Länge 200, Dichte 8
-und keine eigenen Formen; Form-Editor, andere Dichten und die Oberfläche mit `npm run dev` prüfen.
+`diff -r` vergleichen. Einmal ohne Optionen und einmal mit `all` prüfen. Das Skript nutzt ohne Angabe Länge 200, Dichte 8
+und nie eigene Formen; Form-Editor und die Oberfläche mit `npm run dev` prüfen.
 
 ## Aufbau
 
@@ -137,7 +137,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Mandala: Blattkränze als Wellenlinien r(θ); äußere Kränze werden nur gezeichnet, wo sie über die Hüllkurve
   der inneren hinausragen (`visibleRuns`). Der Anhänger zwischen zwei Blüten ist `edge` und ragt in die Girlandenzeile.
 - Girlande und Mandala haben beide m = 1, damit jede Girlande unter einer Blüte sitzt („Versatz“ bricht das bewusst).
-- Mittelstück: Girlandenzeilen nach der Hauptzeile bleiben unter dem Mittelstück frei (render.js, `under`).
+- Mittelstück: Girlandenkacheln, die hineinragen, entfallen (Lage steht vor der Zeilenschleife fest) (render.js, `under`).
 
 ### Strumpfband (`garter.js`, Stil „Strumpfband“)
 - Aufbau fest (`garter()` in compose.js): Borte (Rolle `trim`, zählt beim Versatz nicht mit), Linie, Hauptmotiv, Girlande.
@@ -147,6 +147,8 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Zeilenwerte `overlap` (rückt zur eigenen Grundlinie in die Nachbarzeile) und `width` (schmaler in der Kachel): zusammen
   mit `shift = 0.5` ergeben zwei Zeilen „groß und klein im Wechsel“.
 - Girlandenpunkte: sichtbarer Abstand mindestens `DOT_GAP`. Gefüllte Formen erben die Kontur und werden um sw/2 größer.
+- Vorlagen-Knöpfe: `GARTER_PRESETS` (styles.js) sind Musternummern. Nach Änderungen am Würfel in `garter()` neue aussuchen.
+- Trennlinie `open`: am Mittelstück unterbrochen.
 - `bend.js` wirft bei unbekannten SVG-Elementen oder Pfadbefehlen. Neue Motive deckt `npm run check` mit ab.
 
 ### Pfauenfeder (`feather.js`)

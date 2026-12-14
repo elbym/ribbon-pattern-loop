@@ -136,7 +136,7 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     // Borte bewusst schlicht: Innenformen laufen bei dieser Größe zu
     let trim = set(motifRow('trim', rng.int(4, 6)), { filled: false, inner: false, dots: false, center: 'none', edgeDrop: false });
     trim = { ...trim, fx: { ...trim.fx, echoStyle: 'none', gusset: 'none' } };
-    const hang = [...(main.motif === 'rosette' && !flower ? [{ type: 'sep', kind: 'single' }] : []), ...(plain ? [] : [swag])]; // unter dem Hauptmotiv
+    const hang = [...(main.motif === 'rosette' && !flower ? [{ type: 'sep', kind: 'single', open: true }] : []), ...(plain ? [] : [swag])]; // unter dem Hauptmotiv
     const half = [...hang.slice().reverse(), ...(small ? [small] : []), main, line];
     if (symmetric) return finish(half, mirrorRows(half));
     const down = (r) => ({ ...r, dir: 'down' });

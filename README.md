@@ -1,6 +1,9 @@
 # Bandmuster-Generator
 
-Erzeugt einzelne Pfauenfedern und geometrische Ornamentbänder (Mehndi, Art déco, Geometrisch, Antik, Gemischt) und exportiert sie als SVG mit echten Millimetermaßen.
+Erzeugt einzelne Pfauenfedern und geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik, Spitze, Gemischt) als Tattoo-Vorlage und exportiert sie als
+Schwarz-Weiß-SVG mit echten Millimetermaßen.
+
+**Direkt im Browser ausprobieren:** https://elbym.github.io/ribbon-pattern-loop/
 
 ## Starten
 

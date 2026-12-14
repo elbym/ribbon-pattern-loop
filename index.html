@@ -12,6 +12,7 @@
     <header class="top">
       <h1>Bandmuster</h1>
       <span class="dims" id="dims">–</span>
+      <button class="link" id="aboutOpen" type="button" aria-haspopup="dialog">Über</button>
     </header>
 
     <section class="stage">
@@ -40,6 +41,12 @@
         <label class="seed">Nr.<input id="seed" type="number" inputmode="numeric" min="1" /></label>
       </div>
 
+      <section class="field" aria-labelledby="favTitle">
+        <div class="label"><span id="favTitle">Favoriten</span><button class="link" id="favSave" type="button">♡ Dieses Muster merken</button></div>
+        <ul class="favs" id="favList" hidden></ul>
+        <p class="opthint favhint"><span id="favHint" role="status"></span> <button class="link" id="favUndo" type="button" hidden>Rückgängig</button></p>
+      </section>
+
       <div class="tabpanel" role="tabpanel" id="panelBand" aria-labelledby="tabBand">
       <div class="field" id="skinFields" hidden>
         <span class="label">Auf der Haut</span>
@@ -53,6 +60,10 @@
         <label class="field">
           <span class="label">Wölbung <output id="skinTiltOut"></output></span>
           <input type="range" id="skinTilt" min="-50" max="50" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Glanz der Haut über dem Band <output id="skinGlossOut"></output></span>
+          <input type="range" id="skinGloss" min="0" max="100" step="1" />
         </label>
         <label class="toggle"><input type="checkbox" id="skinPoints" /><span>Punkte zum Anpassen zeigen</span></label>
       </div>
@@ -167,6 +178,19 @@
       <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. <span id="bandHint">Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</span></p>
     </section>
   </div>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">Über Bandmuster</h2>
+    <p>Generator für Ornamentbänder als Tattoo-Vorlage. Die Vorschau auf der Haut ist eine Näherung, die Passform zeigt der Papierausdruck.</p>
+    <p>Favoriten bleiben in diesem Browser. Eigene Fotos werden weder hochgeladen noch gespeichert.</p>
+    <h3>Fotos der Vorschau</h3>
+    <ul>
+      <li>Oberschenkel: <a href="https://unsplash.com/photos/RF8MRFpXPBA" target="_blank" rel="noopener">Alora Griffiths</a></li>
+      <li>Oberarm und Unterarm: <a href="https://unsplash.com/photos/d1gQi0Jl05U" target="_blank" rel="noopener">sina rezakhani</a></li>
+      <li>Wade: <a href="https://unsplash.com/photos/iS7eGgyKYJc" target="_blank" rel="noopener">Marcus Kern</a></li>
+    </ul>
+    <p>Alle über Unsplash, zugeschnitten und teils aufgehellt, unter der <a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash-Lizenz</a>.</p>
+    <form method="dialog"><button class="btn primary">Schließen</button></form>
+  </dialog>
   <div id="pages" aria-hidden="true"></div>
   <script type="module" src="/src/main.js"></script>
 </body>

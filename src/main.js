@@ -3,6 +3,7 @@ import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, 
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 import { createSkin } from './skin.js';
+import { createFavorites } from './favorites.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -134,8 +135,11 @@ for (const t of GARTER_PRESETS) {
 }
 /** Regler nachziehen, wenn sich der Zustand ohne sie geändert hat. */
 function syncInputs() {
-  $('complexity').value = state.complexity;
-  $('symmetric').checked = state.symmetric;
+  for (const k of ['repeats', 'complexity', 'stroke', 'length', 'lower', 'dist']) $(k).value = state[k];
+  for (const k of ['symmetric', 'cone']) $(k).checked = state[k];
+  for (const k of Object.keys(FEATHER_PARAMS)) $(fId(k)).value = feather[k];
+  for (const k of ['dotwork', 'pearls']) $(fId(k)).checked = feather[k];
+  if (openForm) editor.set(state.shapes[openForm] || defaultShape(openForm));
 }
 
 // --- Ornament-Schalter -------------------------------------------------------
@@ -391,6 +395,34 @@ function drawFeatherKit() {
   }, 'fp'));
 }
 
+// --- Favoriten ----------------------------------------------------------------
+createFavorites({
+  capture: () => ({
+    t: mode,
+    q: new URLSearchParams(mode === 'feder' ? featherParams() : bandParams()).toString(),
+    shapes: mode === 'feder' ? {} : structuredClone(state.shapes),
+    label: $('desc').textContent.slice(0, 200),
+    svg: mode === 'feder' ? current.svg : makeBand(state.length, state.repeats).svg, // gerade, auch bei Kegelform
+  }),
+  /** Ersetzt nur Band ODER Feder. „Zurück“ stellt den ganzen vorherigen Stand wieder her. */
+  open(fav) {
+    mode = fav.t === 'feder' ? 'feder' : 'band';
+    dragging = false;
+    pushState();
+    Object.assign(histories[mode].at(-1), structuredClone(active()));
+    if (mode === 'feder') Object.assign(feather, readFeather(fav.q));
+    else {
+      // Eigene Formen des Favoriten gelten, überschreiben aber nicht die im Browser gemerkten
+      Object.assign(state, DEFAULTS, readHash(fav.q), { shapes: structuredClone(fav.shapes || {}), kit: cleanKit(readJson('b', fav.q)) });
+      if (!Object.hasOwn(STYLES, state.style)) state.style = DEFAULTS.style;
+    }
+    showMode();
+    syncInputs();
+    update();
+    resetKit();
+  },
+});
+
 // --- Export ----------------------------------------------------------------
 const fileName = () => mode === 'feder' ? `pfauenfeder-${feather.seed}.svg` : `bandmuster-${state.style}-${state.seed}.svg`;
 const exportSvg = () => '<?xml version="1.0" encoding="UTF-8"?>\n' + current.svg;
@@ -443,6 +475,8 @@ $('print').addEventListener('click', () => {
   $('pages').innerHTML = printPages(current.svg).join('');
   window.print();
 });
+
+$('aboutOpen').addEventListener('click', () => $('about').showModal());
 
 // Vorschau antippen = vergrößern (auf dem Handy seitlich scrollen)
 $('preview').addEventListener('click', () => $('preview').classList.toggle('zoom'));
@@ -534,20 +568,22 @@ function updateBand() {
 }
 
 // --- Zustand im URL-Hash (Link teilen = gleiches Muster) -------------------
+const bandParams = () => ({
+  s: state.seed, st: state.style, r: state.repeats, c: Math.round(state.complexity),
+  w: state.stroke, m: state.symmetric ? 1 : 0, l: state.length, o: state.opts,
+  ...(state.cone ? { k: `${state.lower},${state.dist}` } : {}),
+  ...(state.kit ? { b: packJson(state.kit) } : {}),
+});
+/** Feder-Werte mit Präfix f */
+const featherParams = () => ({
+  ...Object.fromEntries(['seed', ...Object.keys(FEATHER_PARAMS)].map((k) => ['f' + k, feather[k]])),
+  flook: feather.look,
+  fo: (feather.dotwork ? 1 : 0) | (feather.pearls ? 2 : 0),
+  ...(feather.parts ? { fb: packJson(feather.parts) } : {}),
+});
 function writeHash() {
   try {
-    const p = new URLSearchParams({
-      s: state.seed, st: state.style, r: state.repeats, c: Math.round(state.complexity),
-      w: state.stroke, m: state.symmetric ? 1 : 0, l: state.length, o: state.opts,
-    });
-    if (state.cone) p.set('k', `${state.lower},${state.dist}`);
-    // Feder-Werte mit Präfix f; t = aktiver Reiter
-    p.set('t', mode);
-    for (const k of ['seed', ...Object.keys(FEATHER_PARAMS)]) p.set('f' + k, feather[k]);
-    p.set('flook', feather.look);
-    p.set('fo', (feather.dotwork ? 1 : 0) | (feather.pearls ? 2 : 0));
-    if (state.kit) p.set('b', packJson(state.kit));
-    if (feather.parts) p.set('fb', packJson(feather.parts));
+    const p = new URLSearchParams({ ...bandParams(), t: mode, ...featherParams() }); // t = aktiver Reiter
     window.history.replaceState(null, '', '#' + p.toString());
   } catch { /* in eingebetteten Ansichten evtl. nicht erlaubt */ }
 }
@@ -555,15 +591,15 @@ function writeHash() {
 function packJson(o) {
   return btoa(JSON.stringify(o)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
-function readJson(key) {
+function readJson(key, hash = location.hash.slice(1)) {
   try {
-    return JSON.parse(atob(new URLSearchParams(location.hash.slice(1)).get(key).replaceAll('-', '+').replaceAll('_', '/')));
+    return JSON.parse(atob(new URLSearchParams(hash).get(key).replaceAll('-', '+').replaceAll('_', '/')));
   } catch {
     return null; // fehlt oder beschädigt
   }
 }
-function readFeather() {
-  const p = new URLSearchParams(location.hash.slice(1));
+function readFeather(hash = location.hash.slice(1)) {
+  const p = new URLSearchParams(hash);
   const o = { seed: parseInt(p.get('fseed'), 10) };
   if (!(o.seed > 0)) o.seed = randomSeed();
   for (const [k, r] of Object.entries(FEATHER_PARAMS)) {
@@ -574,15 +610,15 @@ function readFeather() {
   // Links von vor den Looks kennen nur die klassische Feder
   const look = p.get('flook');
   o.look = look && Object.hasOwn(LOOKS, look) ? look : p.has('fseed') ? 'klassisch' : 'natur';
-  const parts = readJson('fb');
+  const parts = readJson('fb', hash);
   return { ...o, parts: parts && cleanFeather(o.look, parts), dotwork: !!(bits & 1), pearls: !!(bits & 2) };
 }
-function readHash() {
+function readHash(hash = location.hash.slice(1)) {
   try {
-    const p = new URLSearchParams(location.hash.slice(1));
+    const p = new URLSearchParams(hash);
     if (!p.has('s')) return {};
     const o = {
-      seed: +p.get('s'), style: p.get('st'), repeats: +p.get('r'), complexity: +p.get('c'),
+      seed: +p.get('s'), style: p.get('st'), repeats: +p.get('r'), complexity: p.has('c') ? Math.max(0.001, +p.get('c')) : undefined, // 0 ist gültig
       stroke: +p.get('w'), symmetric: p.get('m') === '1', length: +p.get('l'),
       opts: p.has('o') ? +p.get('o') : undefined,
     };

@@ -13,13 +13,18 @@ npm run dev      # öffnet http://localhost:5173 – mit --host auch vom Handy i
 npm run build    # erzeugt dist/index.html (eine einzige Datei, läuft ohne Server)
 ```
 
+## Favoriten
+
+„♡ Dieses Muster merken“ speichert Band oder Feder samt eigener Formen mit Vorschaubild. Die Favoriten liegen nur in diesem
+Browser; für andere Geräte den Link kopieren, als dauerhafte Kopie das SVG herunterladen.
+
 ## Vorschau auf der Haut
 
 Unter dem Muster lässt sich das Band auf Oberschenkel, Oberarm, Unterarm, Wade oder einem eigenen Foto ansehen. Eigene
 Fotos bleiben im Browser und werden nicht hochgeladen. Die Vorschau ist eine Näherung, die Passform zeigt der Papierausdruck.
 
-Fotos (zugeschnitten, [Unsplash-Lizenz](https://unsplash.com/license) bzw. [Pexels-Lizenz](https://www.pexels.com/license/)):
-Oberschenkel von [Jose Ángel Ruiz Olivares](https://www.pexels.com/photo/close-up-photo-of-woman-s-thigh-13586692/) (Pexels, aufgehellt), Ober- und Unterarm von
+Fotos (zugeschnitten, [Unsplash-Lizenz](https://unsplash.com/license)):
+Oberschenkel von [Alora Griffiths](https://unsplash.com/photos/RF8MRFpXPBA), Ober- und Unterarm von
 [sina rezakhani](https://unsplash.com/photos/d1gQi0Jl05U) (aufgehellt), Wade von [Marcus Kern](https://unsplash.com/photos/iS7eGgyKYJc).
 
 ## Bedienung

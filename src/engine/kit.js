@@ -28,7 +28,7 @@ export const PARTS = {
   arch: {
     shape: pick('Bogenform', { onion: 'Zwiebel', pointed: 'spitz', round: 'rund' }),
     nest: num('Innere Bögen', 1, 5, 1, 2),
-    center: pick('Mitte', CENTER),
+    center: pick('Mitte', { ...CENTER, mandala: 'Halb-Mandala' }),
     filledInner: bool('Innerster Bogen schwarz'),
     finial: bool('Tropfen auf der Spitze'),
     edgeDot: bool('Punkt zwischen den Bögen'),
@@ -207,8 +207,8 @@ export const FX_PARTS = {
   gusset: pick('Zwickel', { drop: 'Tropfen', sprig: 'Zweig', dots: 'Punkte', none: 'keine' }),
 };
 export const MEDALLION_PARTS = {
-  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus' }),
-  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', none: 'keiner' }),
+  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus', arch: 'Spitzbogen' }),
+  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', feather: 'Feder', none: 'keiner' }),
 };
 
 const obj = (v) => (v && typeof v === 'object' ? v : {});

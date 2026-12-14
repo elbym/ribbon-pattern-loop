@@ -25,7 +25,7 @@
 //   dotwork     true = Regionen liefern
 //   shapes      eigene Formen aus dem Form-Editor { arch, paisley, drop, leaf } (jeweils optional)
 
-import { n, path, circle, line, poly, g, dropPath, dropCtrl, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
+import { n, path, circle, line, poly, g, dropPath, dropCtrl, hangDrop, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
 import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample, hatchIn } from './geom.js';
 import { KNOT } from './knot.js';
 import { PEACOCK } from './feather.js';
@@ -249,7 +249,7 @@ export const MOTIFS = {
       let lastAh = ah;
       let firstInner = null;
       for (let k = 1; k <= p.nest; k++) {
-        const s = 1 - (k * (p.net ? 0.3 : 0.62)) / p.nest; // mit Netz bleibt der innerste Bogen groß
+        const s = 1 - (k * (p.net || p.center === 'mandala' ? 0.3 : 0.62)) / p.nest; // mit Netz oder Mandala bleibt der innerste Bogen groß
         lastBw = bw * s;
         lastAh = ah * Math.pow(s, 0.8);
         if (k === 1) firstInner = [lastBw, lastAh];
@@ -260,7 +260,14 @@ export const MOTIFS = {
       if (p.net) out.push(ctx.thin(netLines([archPts(cx, h, lastBw, lastAh, p.shape, cs)], (2 * lastBw) / p.net, [cx, h], ctx)));
       else if (!p.filledInner) {
         if (p.center === 'drop') out.push(path(dropPath(cx, h - lastAh * 0.75, h - sw * 1.5, lastBw * 0.4), true));
-        else if (p.center === 'fan') out.push(fanShape(cx, h, Math.min(lastBw, lastAh) * 0.8, FAN_SMALL, ctx));
+        else if (p.center === 'mandala') {
+          const mw = lastBw * 1.5;
+          const M = MANDALA.draw(mw, mw / 2, { petals: 5, layers: 2, lobes: 9, rim: 'double', core: 'ring', rays: true, gap: 'none' }, { ...ctx, echoGap: 0 });
+          out.push(g(M.body, `translate(${n(cx - mw / 2)} ${n(h - mw / 2)})`));
+          const y = h - mw / 2 - ctx.sw * 2 - 0.3;
+          const len = (y - (h - lastAh)) * 0.6;
+          if (len > ctx.sw * 4) out.push(hangDrop(cx, y, y - len, len * 0.2, true));
+        } else if (p.center === 'fan') out.push(fanShape(cx, h, Math.min(lastBw, lastAh) * 0.8, FAN_SMALL, ctx));
         else out.push(circle(cx, h - lastAh * 0.35, Math.max(lastBw * 0.22, sw)));
       }
       if (p.finial) out.push(path(dropPath(cx, h - (h - f) * (cs?.tipH ?? 1) - f, h - (h - f) * (cs?.tipH ?? 1) - f * 0.05, f * 0.32), true));

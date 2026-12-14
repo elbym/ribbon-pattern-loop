@@ -143,6 +143,9 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
       fan: { ...MOTIFS.fan.variant(fx, Math.max(c, 0.6)), rim: true },
       lotus: MOTIFS.lotus.variant(fx, c),
       pendant: fx.pick(['drops', 'chain', 'tassel']),
+      // ab hier nach allen älteren fx-Aufrufen, sonst ändern sich alte Muster
+      arch: { shape: 'pointed', nest: fx.int(1, 2), center: 'mandala', net: fx.pick([0, 0, 7]), finial: false, filledInner: false, edgeDot: false },
+      ...(st.layout === 'garter' ? { kind: 'arch' } : {}),
     };
     return { seed, style, complexity: c, symmetric, organic, base, rows, medallion };
   }

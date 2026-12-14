@@ -13,6 +13,11 @@ npm run dev      # öffnet http://localhost:5173 – mit --host auch vom Handy i
 npm run build    # erzeugt dist/index.html (eine einzige Datei, läuft ohne Server)
 ```
 
+## Favoriten
+
+„♡ Dieses Muster merken“ speichert Band oder Feder samt eigener Formen mit Vorschaubild. Die Favoriten liegen nur in diesem
+Browser; für andere Geräte den Link kopieren, als dauerhafte Kopie das SVG herunterladen.
+
 ## Vorschau auf der Haut
 
 Unter dem Muster lässt sich das Band auf Oberschenkel, Oberarm, Unterarm, Wade oder einem eigenen Foto ansehen. Eigene

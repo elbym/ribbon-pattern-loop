@@ -240,3 +240,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 }
 #skinHandles button:focus-visible { outline: 3px solid var(--accent); border-radius: 50%; }
 @media (min-width: 900px) { #skinCanvas { max-height: calc(100vh - 190px); } }
+
+/* Favoriten */
+.favs { list-style: none; margin: 0; padding: 3px; display: flex; gap: 8px; overflow-x: auto; }
+.favs[hidden] { display: none; }
+.favs li { position: relative; flex: none; }
+.fav { display: block; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; cursor: pointer; }
+.fav img { display: block; width: 120px; height: 60px; }
+.favx {
+  position: absolute; top: 0; right: 0; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 0 10px 0 10px;
+  background: #fffd; color: #16141a; font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+:is(.fav, .favx, .link):focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.favhint:not(:has(#favHint:not(:empty))) { display: none; }

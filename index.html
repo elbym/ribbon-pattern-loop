@@ -40,6 +40,12 @@
         <label class="seed">Nr.<input id="seed" type="number" inputmode="numeric" min="1" /></label>
       </div>
 
+      <section class="field" aria-labelledby="favTitle">
+        <div class="label"><span id="favTitle">Favoriten</span><button class="link" id="favSave" type="button">♡ Dieses Muster merken</button></div>
+        <ul class="favs" id="favList" hidden></ul>
+        <p class="opthint favhint"><span id="favHint" role="status"></span> <button class="link" id="favUndo" type="button" hidden>Rückgängig</button></p>
+      </section>
+
       <div class="tabpanel" role="tabpanel" id="panelBand" aria-labelledby="tabBand">
       <div class="field" id="skinFields" hidden>
         <span class="label">Auf der Haut</span>

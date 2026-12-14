@@ -52,6 +52,7 @@ src/main.js        Oberfläche, Regler, Export
 src/kit.js         Baukasten-Oberfläche (Zeilenliste, Motivauswahl, Regler aus PARTS)
 src/skin.js        Vorschau auf der Haut (Canvas, Fotos, Anfasser)
 src/photos/        zugeschnittene Fotos von Unsplash und Pexels (Quellen im README)
+src/favorites.js   Favoriten mit Vorschaubild (localStorage `bandmuster.favoriten`)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
@@ -73,7 +74,8 @@ scripts/render.js  Beispielbilder für visuelle Kontrolle
 - Jede Änderung geht über `state` → `update()`: rendert das ganze Band neu und schreibt den URL-Hash.
 - Der Hash enthält alle Regler, aber **nicht** die eigenen Formen (`state.shapes`, nur `localStorage`).
   Ein geteilter Link zeigt deshalb die Standardformen bzw. die eigenen Formen des Empfängers.
-- Neuer Regler: `DEFAULTS`, `bind()`, `writeHash()`/`readHash()` und `update()` ergänzen, dazu das Markup in `index.html`.
+- Favoriten speichern dieselben Parameter wie der Link (`bandParams` / `featherParams`) plus eigene Formen.
+- Neuer Regler: `DEFAULTS`, `bind()`, `syncInputs()`, `bandParams()`/`readHash()` und `update()` ergänzen, dazu das Markup in `index.html`.
 
 ### Ornament-Optionen (Schalter „Ornament“ in der Oberfläche)
 Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in `OPTIONS` (render.js).

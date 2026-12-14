@@ -11,12 +11,11 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+# Zwei Jobs wie in GitHubs Vorlage: Schlägt nur das Veröffentlichen fehl, lässt es sich allein neu starten
+# („Re-run failed jobs“), ohne ein zweites Paket „github-pages“ hochzuladen.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,5 +27,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5

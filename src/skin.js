@@ -11,10 +11,10 @@ const $ = (id) => document.getElementById(id);
 
 // points: [a1, a2, b1, b2] im Bild (siehe limb.js), vom Körper weg. girth = typischer Umfang in mm (einstellbar)
 const PLACES = {
-  oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[376, 223], [813, 223], [433, 480], [797, 480]] },
-  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[241, 315], [691, 315], [302, 562], [693, 562]] },
-  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[290, 248], [614, 248], [272, 630], [572, 630]] },
-  wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[288, 468], [590, 468], [300, 668], [615, 668]] },
+  oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[432, 464], [358, 606], [354, 420], [286, 549]] },
+  oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[512, 330], [665, 330], [502, 460], [655, 460]] },
+  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[534, 376], [588, 487], [448, 430], [499, 534]] },
+  wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[238, 340], [424, 340], [248, 470], [434, 470]] },
 };
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
 const GLOSS = 70; // Vorgabe für den Regler „Glanz“ in %

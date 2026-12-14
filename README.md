@@ -23,9 +23,10 @@ Browser; für andere Geräte den Link kopieren, als dauerhafte Kopie das SVG her
 Unter dem Muster lässt sich das Band auf Oberschenkel, Oberarm, Unterarm, Wade oder einem eigenen Foto ansehen. Eigene
 Fotos bleiben im Browser und werden nicht hochgeladen. Die Vorschau ist eine Näherung, die Passform zeigt der Papierausdruck.
 
-Fotos (zugeschnitten, [Unsplash-Lizenz](https://unsplash.com/license)):
-Oberschenkel von [Alora Griffiths](https://unsplash.com/photos/RF8MRFpXPBA), Ober- und Unterarm von
-[sina rezakhani](https://unsplash.com/photos/d1gQi0Jl05U) (aufgehellt), Wade von [Marcus Kern](https://unsplash.com/photos/iS7eGgyKYJc).
+Fotos (zugeschnitten, [Pexels-Lizenz](https://www.pexels.com/license/)), alle aus einem Shooting von
+[ROCKETMANN TEAM](https://www.pexels.com/@rocketmann-prod/): [Oberarm](https://www.pexels.com/photo/woman-wearing-a-tank-top-sitting-on-floor-9486705/),
+[Unterarm](https://www.pexels.com/photo/woman-touching-her-foot-9486713/), [Oberschenkel](https://www.pexels.com/photo/woman-in-black-tank-top-and-shorts-sitting-on-the-floor-9486710/),
+[Wade](https://www.pexels.com/photo/women-standing-barefooted-9486805/).
 
 ## Bedienung
 

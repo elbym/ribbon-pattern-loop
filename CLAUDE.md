@@ -51,7 +51,7 @@ index.html         Markup der Oberfläche (IDs werden in main.js angesprochen)
 src/main.js        Oberfläche, Regler, Export
 src/kit.js         Baukasten-Oberfläche (Zeilenliste, Motivauswahl, Regler aus PARTS)
 src/skin.js        Vorschau auf der Haut (Canvas, Fotos, Anfasser)
-src/photos/        zugeschnittene Unsplash-Fotos (Quellen im README und im „Über“-Dialog)
+src/photos/        zugeschnittene Pexels-Fotos aus einem Shooting (Quellen im README und im „Über“-Dialog)
 src/favorites.js   Favoriten mit Vorschaubild (localStorage `bandmuster.favoriten`)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 scripts/render.js  Beispielbilder für visuelle Kontrolle

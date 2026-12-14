@@ -102,7 +102,9 @@ function distSeg(px, py, ax, ay, bx, by) {
   const L = dx * dx + dy * dy || 1e-9;
   let t = ((px - ax) * dx + (py - ay) * dy) / L;
   t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  const ex = px - ax - t * dx;
+  const ey = py - ay - t * dy;
+  return Math.sqrt(ex * ex + ey * ey); // Math.hypot ist hier messbar langsamer
 }
 
 export function distToPolyline(x, y, pts, closed = false) {
@@ -152,47 +154,79 @@ export function hatchIn(rings, spacing, angle, [ox, oy]) {
   return out;
 }
 
-/**
- * Dotwork: Punkte in einer Region streuen, dicht an der "grad"-Kante, nach innen ausdünnend.
- * region: { poly, holes?: [poly], grad?: polyline }
- * Gibt Kreismittelpunkte zurück. Deterministisch über seed.
- */
-export function stipple(region, { seed, r, clear, density = 1 }) {
-  const { poly, holes = [], grad = poly } = region;
-  const rng = createRng(seed);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [x, y] of poly) {
-    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-  }
-  const minGap = 2 * r + Math.max(r * 1.8, 0.4); // Punkte dürfen sich nicht berühren
-  const fade = Math.max(x1 - x0, y1 - y0) * 0.45;
-  const cell = minGap;
-  const grid = new Map();
+/** Punktraster für Mindestabstände (Zellengröße = kleinster Abstand). */
+export function dotGrid(cell) {
+  const cells = new Map();
   const key = (gx, gy) => gx * 100003 + gy;
+  return {
+    /** Liegt im Umkreis d schon ein Punkt? */
+    taken(x, y, d) {
+      const gx = Math.floor(x / cell);
+      const gy = Math.floor(y / cell);
+      const k = Math.ceil(d / cell);
+      for (let i = -k; i <= k; i++)
+        for (let j = -k; j <= k; j++)
+          if (cells.get(key(gx + i, gy + j))?.some(([a, b]) => Math.hypot(a - x, b - y) < d)) return true;
+      return false;
+    },
+    add(x, y) {
+      const id = key(Math.floor(x / cell), Math.floor(y / cell));
+      if (!cells.has(id)) cells.set(id, []);
+      cells.get(id).push([x, y]);
+    },
+  };
+}
+
+/** Sehr dicht abgetastete Konturen ausdünnen (Punkte näher als 0,25 mm): spart Zeit bei den Abstandsprüfungen. */
+const thinOut = (pts) => {
+  let last = null;
+  return pts.filter((p, i) => {
+    if (last && i < pts.length - 1 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.25) return false;
+    last = p;
+    return true;
+  });
+};
+
+/**
+ * Dotwork: Punktschattierung in einer Region, dicht an der "grad"-Kante, nach innen gleichmäßig auslaufend.
+ * Der Abstand der Punkte wächst mit der Entfernung zur Kante (Poisson-Disk). Dadurch entstehen weder Klumpen noch
+ * Löcher wie beim rein zufälligen Streuen.
+ * region: { poly, holes?: [poly], grad?: polyline }; r = sichtbarer Radius (Punkte OHNE Kontur zeichnen)
+ * clear = Abstand der Punktmitten zu allen Konturen. Gibt Kreismittelpunkte zurück, deterministisch über seed.
+ */
+export function stipple(region, { seed, r, clear }) {
+  const poly = thinOut(region.poly);
+  const holes = (region.holes ?? []).map(thinOut);
+  const grad = region.grad ? thinOut(region.grad) : poly;
+  const rng = createRng(seed);
+  const xs = poly.map((p) => p[0]);
+  const ys = poly.map((p) => p[1]);
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  const [bw, bh] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
+  const near = 2 * r + 0.3; // kleinster Abstand der Mitten: 0,3 mm Haut dazwischen
+  const inside = (x, y) => pointInPoly(x, y, poly) && !holes.some((h) => pointInPoly(x, y, h));
+  const depth = (x, y) => distToPolyline(x, y, grad, grad === poly);
+
+  // Verlauf reicht von der Kante bis zur tiefsten Stelle der Region
+  let deep = 0;
+  for (let i = 1; i < 20; i++)
+    for (let j = 1; j < 20; j++) {
+      const [x, y] = [x0 + (bw * i) / 20, y0 + (bh * j) / 20];
+      if (inside(x, y)) deep = Math.max(deep, depth(x, y));
+    }
+  const fade = Math.max(deep, clear + near);
+
+  const grid = dotGrid(near);
   const out = [];
-  const tries = Math.min(6000, Math.ceil(((x1 - x0) * (y1 - y0)) / (minGap * minGap)) * 4 * density);
+  const tries = Math.min(25000, Math.ceil((bw * bh) / (near * near)) * 14);
   for (let k = 0; k < tries; k++) {
-    const x = x0 + rng.next() * (x1 - x0);
-    const y = y0 + rng.next() * (y1 - y0);
-    if (!pointInPoly(x, y, poly)) continue;
-    if (holes.some((h) => pointInPoly(x, y, h))) continue;
-    let dEdge = distToPolyline(x, y, poly, true);
-    for (const h of holes) dEdge = Math.min(dEdge, distToPolyline(x, y, h, true));
-    if (dEdge < clear) continue;
-    const dG = distToPolyline(x, y, grad, grad === poly);
-    const p = (0.08 + 0.92 * Math.pow(Math.max(0, 1 - dG / fade), 2)) * density;
-    if (rng.next() > p) continue;
-    const gx = Math.floor(x / cell);
-    const gy = Math.floor(y / cell);
-    let ok = true;
-    for (let i = -1; i <= 1 && ok; i++)
-      for (let j = -1; j <= 1 && ok; j++)
-        for (const [qx, qy] of grid.get(key(gx + i, gy + j)) || [])
-          if (Math.hypot(qx - x, qy - y) < minGap) { ok = false; break; }
-    if (!ok) continue;
-    const kk = key(gx, gy);
-    if (!grid.has(kk)) grid.set(kk, []);
-    grid.get(kk).push([x, y]);
+    const x = x0 + rng.next() * bw;
+    const y = y0 + rng.next() * bh;
+    if (grid.taken(x, y, near) || !inside(x, y)) continue; // billige Prüfungen zuerst
+    const t = Math.max(0, depth(x, y) - clear) / fade;
+    if (t > 0.8 || grid.taken(x, y, near * (1 + 4 * Math.pow(t, 1.3)))) continue;
+    if (distToPolyline(x, y, poly, true) < clear || holes.some((h) => distToPolyline(x, y, h, true) < clear)) continue;
+    grid.add(x, y);
     out.push([x, y]);
   }
   return out;

@@ -340,7 +340,7 @@ export function drawFeather({ x, y, L, rx, width, curve = 0, sw, thinW, gap, bou
 
 /** Punktschattierung der Augenringe als SVG. */
 const shade = (regions, seed, thinW) => {
-  const r = Math.max(thinW * 0.6, 0.2);
+  const r = Math.max(thinW / 2, 0.15);
   return regions
     .flatMap((reg) => stipple(reg, { seed, r, clear: thinW / 2 + r + CLEAR }))
     .map(([a, b]) => dot(a, b, r))

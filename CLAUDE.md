@@ -78,7 +78,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 |---|---|---|
 | Strichstärken (`weight`) | Hauptzeilen 1,5 × Linie, Innendetails dünn (`ctx.thin()`) | render.js, Motive |
 | Begleitlinien (`echo`) | Hauptform um `ctx.echoGap` eingerückt, außen Linie oder Punktreihe (`echoDraw`) | Motive in `ECHO_MOTIFS` |
-| Dotwork (`dotwork`) | Motive liefern `regions`, render.js streut Punkte (`stipple`) | geom.js |
+| Dotwork (`dotwork`) | Motive liefern `regions`, render.js setzt feine, gleich große Punkte (`stipple`): Verlauf nur über den Abstand, nie unter 0,3 mm | geom.js |
 | Organisch (`organic`) | Paisley, Lotus, Ranke, Blätter kommen in die Motiv-Pools (`styles.js` → `organic`) | compose.js |
 | Rhythmus (`rhythm`) | Hauptzeile wechselt zwischen `p` und `fx.alt` (Paisley: gespiegelt) | render.js |
 | Mittelstück (`center`) | Fächer bzw. Lotus ersetzt 2–3 Mittelkacheln, darunter ein Anhänger | render.js |

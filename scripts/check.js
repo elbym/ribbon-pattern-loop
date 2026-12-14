@@ -1,7 +1,7 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
 import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, printPages } from '../src/engine/index.js';
-import { hatchIn, pointInPoly } from '../src/engine/geom.js';
+import { stipple, hatchIn, pointInPoly } from '../src/engine/geom.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
 const body = (svg) => svg.replace(/<desc>.*?<\/desc>/s, '');
@@ -42,6 +42,14 @@ for (const shape of Object.keys(PARTS.swag.shape.options))
 // Vorlagen: Die Nummern ergeben noch das versprochene Hauptmotiv
 for (const t of GARTER_PRESETS)
   assert.ok(compose({ seed: t.seed, style: 'garter', complexity: 0.7 }).rows.some((r) => r.role === 'main' && r.motif === t.main), `Vorlage ${t.label}`);
+
+// Dotwork: zwischen zwei Punkten bleiben mindestens 0,3 mm Haut
+{
+  const r = 0.15;
+  const dots = stipple({ poly: [[0, 0], [20, 0], [20, 20], [0, 20]] }, { seed: 1, r, clear: 0.6 });
+  assert.ok(dots.length > 100);
+  dots.forEach(([x, y], i) => dots.slice(i + 1).forEach(([a, b]) => assert.ok(Math.hypot(a - x, b - y) >= 2 * r + 0.3 - 1e-9, 'Dotwork zu dicht')));
+}
 
 // 3. Netz: Linien bleiben in der Kontur und im Loch frei
 {

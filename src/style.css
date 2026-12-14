@@ -227,7 +227,18 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .views .chip { flex: none; }
 .stage .opthint:empty { display: none; }
 .skin { cursor: default; padding: 8px; overflow: hidden; }
-.skinbox { position: relative; width: fit-content; margin: 0 auto; }
+.skin { position: relative; }
+.skinbox { position: relative; width: fit-content; margin: 0 auto; transform-origin: 0 0; --z: 1; }
+#skinHandles button { scale: calc(1 / var(--z)); } /* Anfasser bleiben beim Zoomen gleich groß */
+.zoombar { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
+.zoombar button {
+  min-width: 40px; height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: #fffe; color: #16141a;
+  font-size: 1.25rem; line-height: 1; box-shadow: 0 1px 4px #0004; cursor: pointer;
+}
+.zoombar button[hidden] { display: none; }
+.zoombar button:disabled { opacity: 0.45; cursor: default; }
+.zoombar button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+#zoomFit { font-size: 0.85rem; font-weight: 600; }
 #skinCanvas {
   display: block; max-width: 100%; max-height: calc(42vh - 16px); border-radius: 8px; cursor: grab;
   touch-action: none; user-select: none; -webkit-user-select: none;

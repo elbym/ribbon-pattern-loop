@@ -136,6 +136,13 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   Immer durch `cleanKit` / `cleanParts` schicken, nie direkt übernehmen.
 - Schieberegler dürfen die Liste beim Ziehen nicht neu aufbauen (`done = false`). Ein Zug = ein Schritt für „Zurück“.
 
+### Ausschnitt der Haut-Vorschau (skin.js, „Ausschnitt vergrößern“)
+- CSS-Transform auf `.skinbox` (Foto + Anfasser), Zustand `zoom` { s, x, y }, Stufe 1…5. Zwei Finger zoomen und
+  verschieben, Strg + Mausrad bzw. Trackpad-Geste zoomt an der Maus, „+“ holt die Bandmitte in die Bildmitte, „1:1“ setzt zurück.
+- Ein Finger verschiebt weiter das Band; kommt ein zweiter dazu, bricht das Ziehen ab (`zoom.pinching`).
+- Ziehen rechnet über `getBoundingClientRect` und stimmt deshalb auch gezoomt. Anfasser behalten ihre Größe (`--z`).
+- Zurückgesetzt wird beim Wechsel des Fotos und bei Größenänderung des Fensters.
+
 ### Spitzenband (`lace.js`, Stil „Spitze“)
 - Aufbau fest (`layout: 'lace'` in styles.js → `lace()` in compose.js): Linie, Halb-Mandalas daran, darunter
   Punktgirlanden. Gespiegelt liegt die Linie in der Mitte. Stil steht absichtlich **nach** `mixed` in `STYLES`,

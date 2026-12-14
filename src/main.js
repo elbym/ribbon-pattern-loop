@@ -49,7 +49,7 @@ const repeatsFor = (mm) => Math.max(3, Math.min(40, Math.round((state.repeats * 
 const skin = createSkin({
   onView(on) {
     $('preview').hidden = on;
-    $('tap').textContent = on ? '· Band ziehen zum Verschieben' : '· Antippen zum Zoomen';
+    $('tap').textContent = on ? '· Band ziehen zum Verschieben, mit zwei Fingern oder + vergrößern' : '· Antippen zum Zoomen';
   },
   bandFor: (mm) => makeBand(mm, repeatsFor(mm)),
   setLength(mm) {

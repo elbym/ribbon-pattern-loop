@@ -22,6 +22,11 @@
           <canvas id="skinCanvas" role="img" aria-label="Band auf dem Foto"></canvas>
           <div id="skinHandles" hidden></div>
         </div>
+        <div class="zoombar" role="group" aria-label="Ausschnitt">
+          <button type="button" id="zoomOut" aria-label="Verkleinern">−</button>
+          <button type="button" id="zoomIn" aria-label="Vergrößern, Band in die Mitte">+</button>
+          <button type="button" id="zoomFit" aria-label="Ganzes Foto zeigen" hidden>1:1</button>
+        </div>
       </div>
       <div class="chips views" id="skinViews" role="group" aria-label="Vorschau"></div>
       <input type="file" id="skinFile" accept="image/*" hidden />

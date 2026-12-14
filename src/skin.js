@@ -185,6 +185,7 @@ export function createSkin({ onView, bandFor, setLength }) {
 
   // --- Ansicht wählen -----------------------------------------------------------
   function select(key) {
+    if (!view || !key || views[key] !== view) resetZoom();
     view = key ? views[key] : null;
     for (const c of $('skinViews').children) {
       c.classList.toggle('on', c.dataset.view === (key || ''));
@@ -323,6 +324,10 @@ export function createSkin({ onView, bandFor, setLength }) {
     });
     el.addEventListener('pointermove', (e) => {
       if (!last) return;
+      if (zoom.pinching) {
+        last = null; // zweiter Finger: Zoomen statt Band verschieben
+        return;
+      }
       const k = view.image.width / canvas.getBoundingClientRect().width;
       move(pts(), (e.clientX - last[0]) * k, (e.clientY - last[1]) * k);
       last = [e.clientX, e.clientY];
@@ -348,6 +353,95 @@ export function createSkin({ onView, bandFor, setLength }) {
     });
     $('skinHandles').append(b);
   });
+
+  // --- Ausschnitt vergrößern ---------------------------------------------------------
+  // CSS-Transform auf .skinbox (Foto + Anfasser). Ziehen rechnet über getBoundingClientRect und bleibt deshalb richtig.
+  // Zwei Finger: zoomen und verschieben. Knöpfe: + holt das Band in die Mitte, 1:1 zeigt wieder das ganze Foto.
+  const zoom = { s: 1, x: 0, y: 0, pinching: false };
+  const MAXZ = 5;
+  const box = canvas.parentElement;
+  const stage = $('skinStage');
+  function applyZoom() {
+    const W = box.offsetWidth;
+    const H = box.offsetHeight;
+    zoom.s = Math.max(1, Math.min(MAXZ, zoom.s));
+    zoom.x = Math.min(0, Math.max(W * (1 - zoom.s), zoom.x)); // Foto füllt seine Fläche immer aus
+    zoom.y = Math.min(0, Math.max(H * (1 - zoom.s), zoom.y));
+    box.style.transform = zoom.s === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
+    box.style.setProperty('--z', zoom.s);
+    $('zoomOut').disabled = zoom.s === 1;
+    $('zoomIn').disabled = zoom.s >= MAXZ;
+    $('zoomFit').hidden = zoom.s === 1;
+  }
+  const resetZoom = () => {
+    Object.assign(zoom, { s: 1, x: 0, y: 0 });
+    applyZoom();
+  };
+  /** Bildschirmpunkt -> Punkt in der ungezoomten Box. */
+  const origin = () => {
+    const r = stage.getBoundingClientRect();
+    return [r.left + stage.clientLeft + box.offsetLeft, r.top + stage.clientTop + box.offsetTop];
+  };
+  /** Zoomstufe s, Inhaltspunkt c landet an der Stelle at (beides in Box-Koordinaten). */
+  const zoomTo = (s, c, at) => {
+    zoom.s = Math.max(1, Math.min(MAXZ, s));
+    zoom.x = at[0] - zoom.s * c[0];
+    zoom.y = at[1] - zoom.s * c[1];
+    applyZoom();
+  };
+  /** Mitte des Bandes (die vier Punkte) in Box-Koordinaten. */
+  const bandCenter = () => {
+    const k = box.offsetWidth / view.image.width;
+    const pts = view.points;
+    return [k * pts.reduce((a, p) => a + p[0], 0) / pts.length, k * pts.reduce((a, p) => a + p[1], 0) / pts.length];
+  };
+  const step = (f) => zoomTo(zoom.s * f, bandCenter(), [box.offsetWidth / 2, box.offsetHeight / 2]);
+  $('zoomIn').addEventListener('click', () => step(1.6));
+  $('zoomOut').addEventListener('click', () => (zoom.s / 1.6 <= 1.05 ? resetZoom() : step(1 / 1.6)));
+  $('zoomFit').addEventListener('click', resetZoom);
+
+  // Zwei Finger (Pointer Events laufen vom Foto bzw. Anfasser zur Bühne hoch)
+  const touches = new Map();
+  let pinch = null;
+  const pair = () => {
+    const [a, b] = [...touches.values()];
+    return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 };
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size !== 2) return;
+    zoom.pinching = true;
+    const { mid, d } = pair();
+    const [ox, oy] = origin();
+    pinch = { s: zoom.s, d, c: [(mid[0] - ox - zoom.x) / zoom.s, (mid[1] - oy - zoom.y) / zoom.s] };
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!pinch || touches.size !== 2) return;
+    const { mid, d } = pair();
+    const [ox, oy] = origin();
+    zoomTo((pinch.s * d) / pinch.d, pinch.c, [mid[0] - ox, mid[1] - oy]);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    stage.addEventListener(t, (e) => {
+      if (!touches.delete(e.pointerId)) return;
+      if (touches.size < 2) pinch = null;
+      if (!touches.size) zoom.pinching = false;
+    });
+  // Trackpad-Geste bzw. Strg + Mausrad: zoomen an der Mausposition
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey || !on()) return;
+      e.preventDefault();
+      const [ox, oy] = origin();
+      const at = [e.clientX - ox, e.clientY - oy];
+      zoomTo(zoom.s * Math.exp(-e.deltaY / 200), [(at[0] - zoom.x) / zoom.s, (at[1] - zoom.y) / zoom.s], at);
+    },
+    { passive: false }
+  );
+  addEventListener('resize', resetZoom);
 
   select(null);
   return {

@@ -103,9 +103,14 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     if (main.motif === 'mandala') main = { ...set(main, { gap: rng.pick(['none', 'dot']) }), aspect: 0.5 }; // reicht so bis an den Rand
     if (main.motif === 'arch')
       main = { ...set(main, { shape: 'pointed', net: rng.int(4, 6), nest: rng.int(1, 2), finial: false }), aspect: rng.range(0.6, 0.8) };
+    // Blumenspitze (Netz, Bogenkante) trägt sich selbst; die Sonnenscheibe liegt zwischen zwei Linien
+    const flower = main.motif === 'rosette' && main.p.kind === 'flower';
+    if (main.motif === 'rosette')
+      main = set(main, { kind: main.p.kind, net: rng.int(8, 12), border: flower, fringe: flower && rng.chance(0.6) });
+    const plain = flower && rng.chance(0.65); // ohne Girlande
     // Groß und klein im Wechsel: Hauptmotiv schmaler, das kleine Motiv liegt um eine halbe Kachel versetzt in derselben Höhe
     let small = null;
-    if (c > 0.4 && main.motif !== 'scroll' && rng.chance(0.3)) {
+    if (c > 0.4 && !['scroll', 'rosette'].includes(main.motif) && rng.chance(0.3)) {
       const width = 0.68;
       main = { ...set(main, { gap: 'none', between: 'none', edgeDot: false }), width };
       main.fx.gusset = 'none';
@@ -131,10 +136,11 @@ export function compose({ seed, style = 'mehndi', complexity = 0.5, symmetric = 
     // Borte bewusst schlicht: Innenformen laufen bei dieser Größe zu
     let trim = set(motifRow('trim', rng.int(4, 6)), { filled: false, inner: false, dots: false, center: 'none', edgeDrop: false });
     trim = { ...trim, fx: { ...trim.fx, echoStyle: 'none', gusset: 'none' } };
-    const half = [swag, ...(small ? [small] : []), main, line];
+    const hang = [...(main.motif === 'rosette' && !flower ? [{ type: 'sep', kind: 'single' }] : []), ...(plain ? [] : [swag])]; // unter dem Hauptmotiv
+    const half = [...hang.slice().reverse(), ...(small ? [small] : []), main, line];
     if (symmetric) return finish(half, mirrorRows(half));
     const down = (r) => ({ ...r, dir: 'down' });
-    const rows = [...(rng.chance(0.3 + c * 0.5) ? [trim] : []), line, down(main), ...(small ? [down(small)] : []), down(swag)];
+    const rows = [...(rng.chance(0.3 + c * 0.5) ? [trim] : []), line, down(main), ...(small ? [down(small)] : []), ...hang.map((r) => (r.type === 'sep' ? r : down(r)))];
     return finish(rows, rows);
   }
 

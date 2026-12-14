@@ -20,7 +20,7 @@ npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rs
 npm run render -- feder 4 1      # Einzelfedern
 ```
 
-Es gibt **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
+`npm run check` prüft Baukasten = Würfel, Punktabstände, Netz und Kegelform. Sonst gibt es **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
 (läuft auch ohne `npm install`): vor der Änderung rendern, `out/` wegkopieren, danach erneut rendern und mit
 `diff -r` vergleichen. Einmal ohne Optionen und einmal mit `all` prüfen. Das Skript nutzt immer Länge 200, Dichte 8
 und keine eigenen Formen; Form-Editor, andere Dichten und die Oberfläche mit `npm run dev` prüfen.
@@ -35,6 +35,9 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   motifs.js        Grundformen (eine Kachel je Motiv) + Trennlinien
   knot.js          Keltische Knoten (Flechtband auf diagonalem Raster), als Motiv `knot` eingebunden
   lace.js          Spitzenband: Motive `mandala` (Halb-Mandala) und `swag` (Punktgirlande)
+  garter.js        Strumpfband: Motive `heart`, `scroll`, `rosette`
+  bend.js          Kegelform: biegt das fertige SVG zum Bogen (ohne DOM)
+  pages.js         A4-Druckseiten mit Passkreuzen
   feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
   kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
   plume.js         Einzelfeder in den Looks fließend, Ornament, Locken (`drawPlume`)
@@ -135,6 +138,16 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   der inneren hinausragen (`visibleRuns`). Der Anhänger zwischen zwei Blüten ist `edge` und ragt in die Girlandenzeile.
 - Girlande und Mandala haben beide m = 1, damit jede Girlande unter einer Blüte sitzt („Versatz“ bricht das bewusst).
 - Mittelstück: Girlandenzeilen nach der Hauptzeile bleiben unter dem Mittelstück frei (render.js, `under`).
+
+### Strumpfband (`garter.js`, Stil „Strumpfband“)
+- Aufbau fest (`garter()` in compose.js): Borte (Rolle `trim`, zählt beim Versatz nicht mit), Linie, Hauptmotiv, Girlande.
+  Die Girlande hängt an den Spitzen: `shift = 0.5`, `inset = 0`; bei `span = 2` (gekreuzt) `shift = 0`.
+- Felder, die nur in `PARTS` stehen (`net`, `inset`, `space`, `pendant`, `span`), **nicht** in `variant()` würfeln, sonst ändern
+  sich alte Seeds. `set()` schreibt sie auch in `fx.alt`, sonst fehlen sie bei „Rhythmus“.
+- Zeilenwerte `overlap` (rückt zur eigenen Grundlinie in die Nachbarzeile) und `width` (schmaler in der Kachel): zusammen
+  mit `shift = 0.5` ergeben zwei Zeilen „groß und klein im Wechsel“.
+- Girlandenpunkte: sichtbarer Abstand mindestens `DOT_GAP`. Gefüllte Formen erben die Kontur und werden um sw/2 größer.
+- `bend.js` wirft bei unbekannten SVG-Elementen oder Pfadbefehlen. Neue Motive deckt `npm run check` mit ab.
 
 ### Pfauenfeder (`feather.js`)
 - `drawFeather()` zeichnet die Band-Kachel und den Look „Klassisch“ der Einzelfeder.

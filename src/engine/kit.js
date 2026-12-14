@@ -125,6 +125,15 @@ export const PARTS = {
     inset: num('Abstand zur Nachbargirlande', 0, 0.2, 0.01, 0.1),
     space: num('Punktabstand', 1, 2, 0.05, 1),
   },
+  rosette: {
+    kind: pick('Art', { flower: 'Blume', sun: 'Sonnenscheibe' }),
+    petals: num('Blätter', 4, 9, 1, 6),
+    layers: num('Blattkränze der Blume', 1, 3, 1, 2),
+    veins: bool('Adern in den Blättern', true),
+    net: num('Netzgrund (Maschen, 0 = aus)', 0, 14, 1, 0),
+    border: bool('Bogenkante außen'),
+    fringe: bool('Fransen an der Bogenkante'),
+  },
   scroll: {
     turns: num('Windungen', 0.8, 2, 0.1, 1.3),
     leaves: bool('Kleine Blätter', true),

@@ -30,7 +30,7 @@ import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample, hatchIn 
 import { KNOT } from './knot.js';
 import { PEACOCK } from './feather.js';
 import { MANDALA, SWAG } from './lace.js';
-import { HEART, SCROLL } from './garter.js';
+import { HEART, SCROLL, ROSETTE } from './garter.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
@@ -699,6 +699,7 @@ MOTIFS.peacock = PEACOCK; // Pfauenfeder (eigene Datei feather.js)
 MOTIFS.mandala = MANDALA; // Halb-Mandala fürs Spitzenband (lace.js)
 MOTIFS.swag = SWAG; // Punktgirlande (lace.js)
 MOTIFS.heart = HEART; // Herz fürs Strumpfband (garter.js)
+MOTIFS.rosette = ROSETTE; // Blüte, Sonnenscheibe, Blumenspitze (garter.js)
 MOTIFS.scroll = SCROLL; // Schnörkel fürs Strumpfband (garter.js)
 
 // ---------------------------------------------------------------------------

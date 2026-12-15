@@ -172,6 +172,10 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Vier Punkte `[a1, a2, b1, b2]`: a = Oberkante des Bandes, b = weiter vom Körper weg. Maßstab: sichtbare Breite = Umfang / π.
 - Das Band wird einmal gerastert und in 180 Längsstreifen gezeichnet. Ziehen und Drehen rastert nicht neu.
 - Glanz: `glossMap` berechnet aus dem Foto, wo die Haut glänzt; dort wird das Band vor dem Multiplizieren abgeschwächt.
+- Gemerkt werden nur Punkte (relativ 0…1) und Regler je Foto in `localStorage` (`bandmuster.haut`): mitgelieferte unter dem
+  Schlüssel aus `PLACES`, eigene unter einem Fingerabdruck aus 16 × 16 Pixeln (`foto:…`, höchstens 20). Gespeichert wird nur nach
+  einer Änderung (`remember()`), „Punkte und Regler zurücksetzen“ löscht den Eintrag. Geänderte Vorgaben in `PLACES` sieht nur,
+  wer für diese Stelle nichts gemerkt hat.
 - Eigene Fotos nie speichern oder in den Link schreiben. Neue Stelle: Bild nach `src/photos/`, Eintrag in `PLACES`.
   Nur Ausschnitte ohne Gesicht und Logo, Quelle ins README und in den „Über“-Dialog (index.html).
 

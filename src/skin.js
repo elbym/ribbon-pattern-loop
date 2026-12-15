@@ -1,5 +1,6 @@
 // Vorschau auf der Haut: legt das gerade Band auf ein Foto (feste Bilder oder eigenes). Geometrie: engine/limb.js.
-// Eigene Fotos bleiben im Browser: kein Hochladen, kein Speichern.
+// Eigene Fotos bleiben im Browser: kein Hochladen, kein Speichern. Gemerkt werden nur Punkte und Regler je Foto
+// (localStorage `bandmuster.haut`), bei eigenen Fotos unter einem Fingerabdruck der Pixel.
 import { limb } from './engine/index.js';
 import { pointInPoly } from './engine/geom.js';
 import oberschenkel from './photos/oberschenkel.jpg';
@@ -19,6 +20,47 @@ const PLACES = {
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
 const GLOSS = 70; // Vorgabe für den Regler „Glanz“ in %
 const MAX = 1600; // größte Kantenlänge eigener Fotos in Bildpunkten
+const OWN = [[0.3, 0.4], [0.7, 0.4], [0.3, 0.65], [0.7, 0.65]]; // Startpunkte auf eigenen Fotos (relativ)
+
+const STORE = 'bandmuster.haut';
+const KEEP = 20; // so viele eigene Fotos merken
+const SAVED = ['girth', 'tilt', 'turn', 'gloss'];
+const loadAll = () => {
+  try {
+    return JSON.parse(localStorage.getItem(STORE) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+/** Gemerkte Einstellung prüfen; Punkte relativ zur Bildgröße (0…1). */
+function stored(id) {
+  const e = loadAll()[id];
+  const ok = e && Array.isArray(e.points) && e.points.length === 4 && e.points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+  if (!ok) return null;
+  const out = { points: e.points };
+  for (const k of SAVED) if (Number.isFinite(e[k])) out[k] = e[k];
+  return out;
+}
+function store(id, entry) {
+  const all = loadAll();
+  delete all[id]; // neu hinten anstellen: älteste eigene Fotos fallen zuerst heraus
+  if (entry) all[id] = { ...entry, t: Date.now() };
+  const own = Object.keys(all).filter((k) => k.startsWith('foto:'));
+  for (const k of own.slice(0, Math.max(0, own.length - KEEP))) delete all[k];
+  try {
+    localStorage.setItem(STORE, JSON.stringify(all));
+  } catch { /* voll oder gesperrt: dann eben nicht merken */ }
+}
+/** Fingerabdruck eines Fotos aus 16 × 16 Pixeln (gleiches Foto = gleiche Nummer, auch mit anderem Dateinamen). */
+function fingerprint(image) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, 0, 0, 16, 16);
+  let h = 2166136261;
+  for (const v of g.getImageData(0, 0, 16, 16).data) h = Math.imul(h ^ (v >> 3), 16777619); // grob, gegen Rundungsrauschen
+  return `foto:${image.width}x${image.height}:${(h >>> 0).toString(36)}`;
+}
 
 const smoothstep = (a, b, v) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
@@ -198,6 +240,7 @@ export function createSkin({ onView, bandFor, setLength }) {
       $('skinTilt').value = view.tilt;
       $('skinGloss').value = view.gloss;
       $('skinPoints').checked = key === 'eigen';
+      $('skinReset').hidden = !view.saved;
     }
     sync();
   }
@@ -241,7 +284,7 @@ export function createSkin({ onView, bandFor, setLength }) {
         $('skinError').textContent = 'Das Bild konnte nicht geladen werden.';
         return;
       }
-      views[key] = { ...P, image, points: P.points.map((p) => [...p]), turn: 0, gloss: GLOSS };
+      views[key] = withStored({ ...P, id: key, image, points: P.points.map((p) => [...p]), turn: 0, gloss: GLOSS });
     }
     if (wanted === key) select(key);
   }
@@ -258,12 +301,34 @@ export function createSkin({ onView, bandFor, setLength }) {
       image.getContext('2d').drawImage(bmp, 0, 0, image.width, image.height);
       bmp.close();
       const at = (x, y) => [x * image.width, y * image.height];
-      views.eigen = { girth: views.eigen?.girth ?? length, image, tilt: 10, turn: 0, gloss: GLOSS, points: [at(0.3, 0.4), at(0.7, 0.4), at(0.3, 0.65), at(0.7, 0.65)] };
+      views.eigen = withStored({ id: fingerprint(image), girth: views.eigen?.girth ?? length, image, tilt: 10, turn: 0, gloss: GLOSS, points: OWN.map(([x, y]) => at(x, y)) });
       if (wanted === 'eigen') select('eigen');
     } catch {
       $('skinError').textContent = 'Dieses Foto kann der Browser nicht öffnen. Bitte als JPG oder PNG versuchen.';
     }
   }
+
+  /** Übernimmt gemerkte Punkte und Regler; `defaults` hält die Ausgangswerte für „Zurücksetzen“. */
+  function withStored(v) {
+    v.defaults = { points: v.points.map((p) => [...p]), ...Object.fromEntries(SAVED.map((k) => [k, v[k]])) };
+    const e = stored(v.id);
+    if (!e) return v;
+    const { width: w, height: h } = v.image;
+    return { ...v, ...e, points: e.points.map(([x, y]) => [x * w, y * h]), saved: true };
+  }
+  /** Nach jeder Änderung durch die Nutzerin bzw. den Nutzer: Punkte und Regler merken. */
+  function remember() {
+    if (!view) return;
+    const { width: w, height: h } = view.image;
+    store(view.id, { points: view.points.map(([x, y]) => [x / w, y / h]), ...Object.fromEntries(SAVED.map((k) => [k, view[k]])) });
+    view.saved = true;
+    $('skinReset').hidden = false;
+  }
+  $('skinReset').addEventListener('click', () => {
+    store(view.id, null);
+    Object.assign(view, { ...view.defaults, points: view.defaults.points.map((p) => [...p]), saved: false, glossMap: null });
+    select(Object.keys(views).find((k) => views[k] === view));
+  });
 
   const chip = (key, label, click) => {
     const b = document.createElement('button');
@@ -287,6 +352,7 @@ export function createSkin({ onView, bandFor, setLength }) {
   for (const [id, key] of [['skinTurn', 'turn'], ['skinTilt', 'tilt'], ['skinGloss', 'gloss']])
     $(id).addEventListener('input', (e) => {
       view[key] = Number(e.target.value);
+      remember();
       sync();
     });
   $('skinGirth').addEventListener('input', (e) => {
@@ -294,6 +360,7 @@ export function createSkin({ onView, bandFor, setLength }) {
     if (!(v >= 50 && v <= 1000)) return; // Unfertiges beim Tippen ignorieren
     view.girth = v;
     fresh = false;
+    remember();
     sync();
   });
   $('skinPoints').addEventListener('change', sync);
@@ -312,6 +379,7 @@ export function createSkin({ onView, bandFor, setLength }) {
   /** Nach dem Verschieben gilt andere Haut als Maßstab. Während des Ziehens bleibt die alte Glanzkarte (spart Zeit). */
   const relight = () => {
     view.glossMap = null;
+    remember();
     schedule();
   };
   /** Ziehen mit Maus, Finger oder Stift; pts() liefert die Punkte, die mitgehen. */

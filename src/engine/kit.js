@@ -335,7 +335,16 @@ export const LILY_PARTS = {
   stemWidth: num('Dicke des Stiels', 1, 5, 0.1, 1),
   sway: num('S-Schwung', -0.8, 0.8, 0.01, 0),
   sprig: bool('Schleierkraut daneben'),
-  trail: pick('Punktspur', { none: 'keine', top: 'über der Blüte', both: 'oben und am Stiel' }),
+  trail: pick('Punktspur', { none: 'keine', top: 'über der Blüte', both: 'oben und am Stiel', spray: 'Streupunkte' }),
+  petalTip: num('Spitzen rund', 0, 1, 0.05, 0),
+  ruffle: num('Wellige Kante', 0, 1, 0.05, 0),
+  fold: bool('Umschlag an den Spitzen'),
+  shadeFrom: pick('Schattierung', { base: 'am Ansatz', edge: 'Ansatz und Ränder' }),
+  anther: pick('Staubbeutel', { bar: 'Strich', drop: 'gefüllter Tropfen' }),
+  droop: num('Fäden gebogen', -1, 1, 0.05, 0.25),
+  taper: num('Stiel läuft spitz aus', 0, 1, 0.05, 0),
+  leafS: num('S-Form der Blätter', 0, 1, 0.05, 0),
+  slimBuds: bool('Knospen schlank'),
   seed: { type: 'seed', label: 'Anordnung', def: 1 },
 };
 /** Prüft die Bausteine einer Lilie (auch aus dem Link). */

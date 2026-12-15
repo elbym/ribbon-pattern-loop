@@ -203,6 +203,9 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Wie die Feder: eigener Zustand `lily`, eigene Nummer und eigener Zurück-Verlauf. Hash-Präfix `li` (`liseed`, `lilook`,
   `lib` = Bausteine, immer durch `cleanLily`). Looks = Startwerte (`lilyVariant`), Regler aus `LILY_PARAMS`,
   Bausteine aus `LILY_PARTS` (kit.js), gewürfelte Regler aus `lilySliders(look, seed)`.
+- Neue Bausteine bekommen in `lilyVariant` einen festen Standardwert (ohne `rng`), der wie vorher zeichnet, und werden nur im
+  jeweiligen Look gewürfelt; so bleiben alte Nummern und Links gleich. Beispiel: Look „Dotwork“ (`petalTip`, `ruffle`, `fold`,
+  `shadeFrom`, `anther`, `droop`, `taper`, `leafS`, `slimBuds`, `trail: 'spray'`). Die Streupunkte haben einen eigenen Zufallsstrom.
 
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.

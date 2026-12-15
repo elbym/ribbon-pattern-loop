@@ -17,7 +17,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 /** Lichter Abstand zwischen zwei schwarzen Elementen in mm. */
 const CLEAR = 0.3;
 
-export const LILY_LOOKS = { fein: 'Feinlinie', schattiert: 'Schattiert', kontrast: 'Kontrast', zweig: 'Zweig' };
+export const LILY_LOOKS = { fein: 'Feinlinie', schattiert: 'Schattiert', kontrast: 'Kontrast', zweig: 'Zweig', dotwork: 'Dotwork' };
 
 /** Regler der Lilie: Grenzen gelten für Oberfläche und URL-Hash. */
 export const LILY_PARAMS = {
@@ -52,6 +52,16 @@ export function lilyVariant(look, rng) {
     sway: rng.range(-0.3, 0.3),
     sprig: false,
     trail: 'none',
+    // Neuere Bausteine: Standardwerte zeichnen wie vorher (alte Links bleiben gleich)
+    petalTip: 0,
+    ruffle: 0,
+    fold: false,
+    shadeFrom: 'base',
+    anther: 'bar',
+    droop: 0.25,
+    taper: 0,
+    leafS: 0,
+    slimBuds: false,
   };
   if (look === 'schattiert')
     return { ...base, shade: rng.range(0.55, 0.85), bold: rng.range(1.3, 1.6), buds: rng.int(1, 3), stemWidth: rng.range(2, 3.5), trail: rng.pick(['none', 'top', 'both']), leafStyle: rng.pick(['line', 'dots']) };
@@ -59,6 +69,14 @@ export function lilyVariant(look, rng) {
     return { ...base, shade: rng.range(0.35, 0.65), bold: rng.range(1.5, 1.9), buds: rng.int(1, 2), leafStyle: rng.pick(['solid', 'solid', 'half']), leafWidth: rng.range(0.16, 0.24), stemWidth: rng.range(2.5, 4), spots: rng.range(0.5, 0.9) };
   if (look === 'zweig')
     return { ...base, flowers: rng.int(2, 3), spots: rng.range(0, 0.3), buds: rng.int(0, 2), leaves: rng.int(4, 6), leafLen: rng.range(0.15, 0.22), leafWidth: rng.range(0.1, 0.16), sway: rng.range(-0.5, 0.5), sprig: rng.chance(0.3) };
+  if (look === 'dotwork')
+    return {
+      ...base, petalWidth: rng.range(0.4, 0.48), recurve: rng.range(0.9, 1.4), spots: 0, shade: rng.range(0.75, 0.95), shadeFrom: 'edge',
+      bold: rng.range(1.4, 1.7), buds: rng.int(1, 2), budLen: rng.range(0.2, 0.26), leaves: rng.int(2, 3), leafLen: rng.range(0.28, 0.36),
+      leafWidth: rng.range(0.11, 0.15), leafStyle: 'solid', stemWidth: rng.range(2, 3), trail: 'spray',
+      petalTip: rng.range(0.3, 0.55), ruffle: rng.range(0.3, 0.6), fold: true, anther: 'drop', droop: rng.range(-0.6, -0.2),
+      taper: rng.range(0.6, 0.9), leafS: rng.range(0.5, 0.9), slimBuds: true,
+    };
   return { ...base, spots: rng.range(0.15, 0.5), sprig: rng.chance(0.45), leaves: rng.int(1, 2), buds: rng.int(0, 1) };
 }
 
@@ -67,8 +85,8 @@ export function lilySliders(look, seed) {
   const rng = createRng(seed * 15485863 + 11);
   return {
     curve: Math.round(rng.range(10, 60)) * (rng.chance(0.5) ? 1 : -1),
-    bloom: Math.round(rng.range(look === 'zweig' ? 30 : 40, look === 'zweig' ? 55 : 75)),
-    turn: Math.round(rng.range(15, 85)),
+    bloom: Math.round(rng.range(look === 'zweig' ? 30 : look === 'dotwork' ? 65 : 40, look === 'zweig' ? 55 : look === 'dotwork' ? 80 : 75)),
+    turn: Math.round(rng.range(look === 'dotwork' ? 50 : 15, look === 'dotwork' ? 75 : 85)),
     open: Math.round(rng.range(40, 90)),
   };
 }
@@ -83,11 +101,13 @@ const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
 
-/** Umrissbreite eines Blütenblatts: schmaler Grund, breiteste Stelle bei gut einem Drittel, spitz. */
-const petalShape = (t) => (0.22 + 2.6 * t) * Math.pow(1 - t, 1.15);
-let PETAL_MAX = 0;
-for (let i = 0; i <= 200; i++) PETAL_MAX = Math.max(PETAL_MAX, petalShape(i / 200));
-const petalW = (t, W) => (W * petalShape(t)) / PETAL_MAX;
+/** Umrissbreite eines Blütenblatts: schmaler Grund, breiteste Stelle bei gut einem Drittel, spitz (tip = 1: rund). */
+const petalShape = (t, tip) => (0.22 + 2.6 * t) * Math.pow(1 - t, lerp(1.15, 0.45, tip));
+const maxOf = (f) => {
+  let m = 0;
+  for (let i = 0; i <= 200; i++) m = Math.max(m, f(i / 200));
+  return m;
+};
 
 /**
  * Zeichnet die Lilie.
@@ -149,7 +169,31 @@ function drawLily(o, p) {
   const flowersAt = []; // { F, alpha, tau, size }
   const tau0 = lerp(0.12, 1.45, o.turn);
   flowersAt.push({ F: [stem[N][0], stem[N][1]], alpha: thEnd + p.lean, tau: tau0, size: Lp, z: 100 });
-  const stems = [{ pts: stem.map(([x, y]) => [x, y]), w: stemW }];
+  const stems = [];
+  if (p.taper > 0 && stemW > sw) {
+    // Stiel läuft nach unten spitz aus: unten in Stücken mit abnehmender Linienstärke, dazu zwei Haarlinien
+    const K = Math.round(N * lerp(0.15, 0.55, p.taper));
+    const parts = 8;
+    for (let j = 0; j < parts; j++) {
+      const a = Math.round((K * j) / parts);
+      const b = Math.round((K * (j + 1)) / parts);
+      stems.push({ pts: stem.slice(a, b + 1).map(([x, y]) => [x, y]), w: lerp(sw, stemW, smooth((j + 0.5) / parts)) });
+    }
+    stems.push({ pts: stem.slice(K).map(([x, y]) => [x, y]), w: stemW });
+    const tail = (s0, ang, len) => {
+      const [x0, y0, th0] = at(s0);
+      const pts = [];
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20;
+        const th = th0 + ang * (0.4 + t);
+        pts.push([x0 - Math.sin(th) * len * t, y0 + Math.cos(th) * len * t]);
+      }
+      return pts;
+    };
+    const sd = stem[0][2] >= 0 ? 1 : -1;
+    stems.push({ pts: tail(0, -0.12 * sd, L * 0.12 * p.taper), w: sw });
+    stems.push({ pts: tail(0.12, 0.3 * sd, L * 0.2 * p.taper), w: sw });
+  } else stems.push({ pts: stem.map(([x, y]) => [x, y]), w: stemW });
   for (let k = 1; k < p.flowers; k++) {
     const s = lerp(0.62, 0.8, k / Math.max(1, p.flowers - 1)) - rng.range(0, 0.05);
     const side = k % 2 ? -side0 : side0;
@@ -175,7 +219,7 @@ function drawLily(o, p) {
       const side = (k + tryK) % 2 ? -side0 : side0;
       const s = rng.range(0.78, 0.97);
       const b = branch(s, side * rng.range(0.15, 0.75), Lb * rng.range(0.45, 0.85), -rng.range(0, 0.35));
-      const shape = bud(b.end, b.th, Lb, Lb * rng.range(0.24, 0.3), rng.range(0, TAU));
+      const shape = bud(b.end, b.th, Lb, Lb * rng.range(0.24, 0.3), rng.range(0, TAU), p.slimBuds);
       const score = overlap([...shape.outline, ...b.pts], budPolys) + tryK * 0.01;
       if (!best || score < best.score) best = { score, b, shape };
     }
@@ -189,6 +233,7 @@ function drawLily(o, p) {
 
   // --- Blätter ------------------------------------------------------------------
   let side = rng.chance(0.5) ? 1 : -1;
+  let topLeaf = null; // oberstes Blatt (für die Punktwolke)
   for (let k = 0; k < p.leaves; k++) {
     const Ll = L * p.leafLen * rng.range(0.85, 1.1);
     let best = null;
@@ -196,12 +241,13 @@ function drawLily(o, p) {
       const s = clamp(lerp(0.1, p.flowers > 1 ? 0.75 : 0.6, (k + 0.5) / p.leaves) + rng.range(-0.06, 0.06), 0.05, 0.85);
       const [x0, y0, th] = at(s);
       const sd = tryK % 2 ? -side : side;
-      const lf = leaf([x0, y0], th + sd * rng.range(0.3, 0.75), Ll, Ll * p.leafWidth, sd * rng.range(0.1, 0.6));
+      const lf = leaf([x0, y0], th + sd * rng.range(0.3, 0.75), Ll, Ll * p.leafWidth, sd * rng.range(0.1, 0.6), p.leafS || 0);
       const score = overlap(lf.outline) + tryK * 0.02;
-      if (!best || score < best.score) best = { score, lf, sd };
+      if (!best || score < best.score) best = { score, lf, sd, s, Ll };
     }
     side = -best.sd;
     const { lf } = best;
+    if (!topLeaf || best.s > topLeaf.s) topLeaf = best;
     const free = best.score < 0.02 && overlap(lf.outline) === 0;
     const style = free ? p.leafStyle : p.leafStyle === 'dots' ? 'dots' : 'line';
     const it = { z: 10 - k * 0.1, occ: lf.outline, lines: [], fills: [] };
@@ -308,7 +354,9 @@ function drawLily(o, p) {
     for (const [x, y] of pts) {
       // Verlauf: dicht an der Kante `grad`, nach außen ausdünnend
       const t = clamp(distToPolyline(x, y, reg.grad) / reg.reach);
-      if (pick.next() > reg.amount * Math.pow(1 - t, 1.6)) continue;
+      let pr = Math.pow(1 - t, 1.6);
+      if (reg.edge) pr = Math.max(pr * 1.15, 0.8 * Math.pow(1 - clamp(distToPolyline(x, y, reg.edge.line) / reg.edge.reach), 2));
+      if (pick.next() > reg.amount * pr) continue;
       if (hidden(x, y, reg.z) || !ink.free(x, y, rDot)) continue;
       out.dots.push([x, y, rDot]);
       ink.add(x, y, rDot);
@@ -316,7 +364,7 @@ function drawLily(o, p) {
   });
 
   // Punktspur über der Blüte (und neben dem Stiel)
-  if (p.trail !== 'none') {
+  if (p.trail === 'top' || p.trail === 'both') {
     const r = Math.max(sw * 0.75, 0.3);
     const d = Math.max(1.4, r * 2 + CLEAR + 0.9);
     const cx = (bbox[0] + bbox[1]) / 2;
@@ -346,6 +394,47 @@ function drawLily(o, p) {
       }
     }
   }
+  // Streupunkte: lockerer Bogen um die Blüte und eine Punktwolke am obersten Blatt (eigener Zufallsstrom)
+  if (p.trail === 'spray') {
+    const sr = createRng(p.seed * 7 + 5);
+    const rMin = Math.max(sw * 0.5, 0.15);
+    const rMax = Math.max(sw * 1.6, 0.45);
+    const put = (x, y, r) => {
+      if (hidden(x, y, 5) || !ink.free(x, y, r)) return;
+      out.dots.push([x, y, r]);
+      ink.add(x, y, r);
+      see(x, y, r);
+    };
+    const fb = boxOf(flowerPolys.slice(0, 6).flat());
+    const cx = (fb[0] + fb[1]) / 2;
+    const cy = (fb[2] + fb[3]) / 2;
+    const rx = (fb[1] - fb[0]) / 2;
+    const ry = (fb[3] - fb[2]) / 2;
+    const sd = side0;
+    for (const [a0, a1, m, k0] of [[-1.9, 0.3, 16, 1.12], [-2.6, -1.4, 6, 1.3]]) {
+      for (let i = 0; i < m; i++) {
+        const t = i / (m - 1);
+        if (sr.next() < 0.5 * Math.abs(2 * t - 1)) continue; // zu den Enden hin lichter
+        const a = lerp(a0, a1, t) + sr.range(-0.05, 0.05);
+        const k = k0 + sr.range(-0.06, 0.1) + 0.1 * Math.sin(t * 5);
+        put(cx + sd * Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k, lerp(rMax, rMin, Math.abs(2 * t - 1)) * sr.range(0.85, 1.1));
+      }
+    }
+    if (topLeaf) {
+      const { outline } = topLeaf.lf;
+      const [bx, by] = outline[0];
+      const [tx, ty] = outline[Math.round(outline.length / 4)];
+      // über dem Blatt, zwischen Blatt und Stiel
+      const ox = bx + (tx - bx) * 0.35 + (topLeaf.sd > 0 ? -1 : 1) * topLeaf.Ll * 0.02;
+      const oy = by + (ty - by) * 0.35 - topLeaf.Ll * 0.12;
+      const sig = L * 0.022;
+      for (let i = 0; i < 160; i++) {
+        const g = Math.sqrt(-2 * Math.log(1 - sr.next() * 0.999)) * sig;
+        const a = sr.range(0, TAU);
+        put(ox + Math.cos(a) * g, oy + Math.sin(a) * g * 0.7, rMin * sr.range(1, 1.3));
+      }
+    }
+  }
   return { ...out, bbox };
 }
 
@@ -364,6 +453,8 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
   const W = size * p.petalWidth;
   const phi0 = rng.range(0, TAU);
   const cup = 0.12;
+  const tip = p.petalTip || 0;
+  const pMax = maxOf((t) => petalShape(t, tip));
 
   const petals = [];
   for (let i = 0; i < 6; i++) {
@@ -394,10 +485,12 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
       let nrm = cross(T, d);
       if (!sgn) sgn = dot3(nrm, R) < 0 ? 1 : -1; // Innenseite zeigt zur Achse
       nrm = mul(nrm, sgn);
-      const w = petalW(t, wid) / 2;
+      const w = (wid * petalShape(t, tip)) / pMax / 2;
       const lift = w * cup * 2 * (1 - t);
-      const a = add(add(q, T, w), nrm, lift);
-      const b = add(add(q, T, -w), nrm, lift);
+      // Wellige Kante: nur zur Spitze hin, links und rechts versetzt
+      const wave = (ph) => 1 + (p.ruffle || 0) * 0.08 * t * Math.sin(t * TAU * 3.5 + ph + i);
+      const a = add(add(q, T, w * wave(0)), nrm, lift);
+      const b = add(add(q, T, -w * wave(1.9)), nrm, lift);
       left.push(P2(a)); zl.push(a[2]);
       right.push(P2(b)); zr.push(b[2]);
       mid.push(P2(q)); zm.push(q[2]);
@@ -426,6 +519,15 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
       });
       it.lines.push({ pts: rib, w: sw });
     }
+    if (p.fold) {
+      // Umschlag: wo die zurückgebogene Spitze ihre Rückseite zeigt, eine Linie quer über das Blatt
+      const k = pt.front.findIndex((f, j) => j > pt.front.length * 0.45 && f !== pt.front[j - 1]);
+      if (k > 0) {
+        const f = pt.frames[k];
+        const sag = f.w * 0.25 * (pt.front[k] ? -1 : 1);
+        it.lines.push({ pts: [-1, -0.5, 0, 0.5, 1].map((u) => P2(add(add(f.q, f.T, u * f.w * 0.98), pt.frames[k].nrm, sag * (1 - u * u)))), w: sw });
+      }
+    }
     if (p.spots > 0) {
       const count = Math.round(p.spots * 16);
       const r = Math.max(sw * 0.85, 0.28);
@@ -443,6 +545,8 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
     if (p.shade > 0) {
       const g = Math.round(pt.left.length * 0.4);
       it.region = { poly: outline, grad: [...pt.left.slice(0, g).reverse(), ...pt.right.slice(0, g)], z, amount: p.shade, reach: size * 0.6 };
+      // Ränder: zusätzlich ein schmaler Saum entlang einer Kante (die vom Licht abgewandte)
+      if (p.shadeFrom === 'edge') it.region.edge = { line: pt.inner ? pt.left : pt.right, reach: size * 0.12 };
     }
     items.push(it);
   }
@@ -465,7 +569,7 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
     let d;
     for (let k = 0; k <= M; k++) {
       const t = k / M;
-      const th = spread * (0.6 + 0.8 * t) - (pistil ? 0 : 0.25 * t * t * t);
+      const th = spread * (0.6 + 0.8 * t) - (pistil ? 0 : (p.droop ?? 0.25) * t * t * t);
       d = add(mul(A, Math.cos(th)), R, Math.sin(th));
       pts.push(P2(q));
       zs.push(zOf(q[2]) + 0.001);
@@ -473,9 +577,33 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
     }
     const end = P2(q);
     const zEnd = zOf(q[2]) + 0.001;
-    const it = { z: zEnd, lines: [{ pts, w: sw, zs }], dots: [] };
+    const it = { z: zEnd, lines: [{ pts, w: sw, zs }], dots: [], fills: [] };
     if (pistil) it.dots.push([end[0], end[1], aW * 0.75, zEnd]);
-    else {
+    else if (p.anther === 'drop') {
+      // Staubbeutel als gefüllter, länglicher Tropfen in Fadenrichtung (verkürzt, wenn er zum Betrachter zeigt)
+      const back = P2(add(q, d, -size * 0.1));
+      let ex = end[0] - back[0];
+      let ey = end[1] - back[1];
+      const el = Math.hypot(ex, ey) || 1;
+      const la = size * 0.13 * Math.max(0.45, el / (size * 0.1));
+      ex /= el;
+      ey /= el;
+      const wa = Math.max(aW * 0.6, size * 0.022);
+      const drop = [];
+      for (let k = 0; k <= 16; k++) {
+        const s2 = k / 16;
+        const w2 = wa * Math.pow(Math.sin(Math.PI * s2), 0.8) * (1.2 - 0.5 * s2);
+        drop.push([end[0] + ex * (s2 - 0.35) * la - ey * w2, end[1] + ey * (s2 - 0.35) * la + ex * w2]);
+      }
+      for (let k = 15; k > 0; k--) {
+        const [x, y] = drop[k];
+        const s2 = k / 16;
+        const cx = end[0] + ex * (s2 - 0.35) * la;
+        const cy = end[1] + ey * (s2 - 0.35) * la;
+        drop.push([2 * cx - x, 2 * cy - y]);
+      }
+      it.fills.push({ pts: drop });
+    } else {
       // Staubbeutel: quer zum Faden, als kurzer dicker Strich (bleibt auch von der Seite gesehen ein Punkt)
       const half = size * 0.05;
       const a = P2(add(q, T, half));
@@ -489,10 +617,11 @@ function flower({ F, alpha, tau, size, z: zBase }, o, p, rng, items, sw, swB) {
 }
 
 /** Knospe: keulenförmig, spitz, mit Nähten der Blütenblätter. Achse ab Punkt B in Richtung th (0 = oben). */
-function bud(B, th, len, wid, rot) {
+function bud(B, th, len, wid, rot, slim = false) {
   const ax = [Math.sin(th), -Math.cos(th)];
   const px = [Math.cos(th), Math.sin(th)];
-  const prof = (t) => (0.18 + 1.25 * Math.pow(t, 1.4)) * Math.pow(1 - t, 0.55);
+  // schlank: runder Grund, breiteste Stelle unter der Mitte, lange Spitze
+  const prof = slim ? (t) => Math.pow(t, 0.5) * Math.pow(1 - t, 0.8) : (t) => (0.18 + 1.25 * Math.pow(t, 1.4)) * Math.pow(1 - t, 0.55);
   let mx = 0;
   for (let i = 0; i <= 100; i++) mx = Math.max(mx, prof(i / 100));
   const M = 40;
@@ -524,7 +653,7 @@ function bud(B, th, len, wid, rot) {
 }
 
 /** Blatt: lanzettlich, gebogen. Ansatz B, Richtung th, Länge len, größte Breite wid, Biegung bendK. */
-function leaf(B, th, len, wid, bendK) {
+function leaf(B, th, len, wid, bendK, sCurve = 0) {
   const M = 40;
   const mid = [];
   let x = B[0];
@@ -534,9 +663,9 @@ function leaf(B, th, len, wid, bendK) {
     mid.push([x, y, a]);
     x += (Math.sin(a) * len) / M;
     y -= (Math.cos(a) * len) / M;
-    a += bendK / M;
+    a += (bendK / M) * (1 - 2 * sCurve * (k / M)); // sCurve: Biegung kehrt sich zur Spitze hin um (S-Form)
   }
-  const prof = (t) => Math.pow(t, 0.6) * Math.pow(1 - t, 1.1);
+  const prof = (t) => Math.pow(t, 0.6) * Math.pow(1 - t, 1.1 + 0.6 * sCurve); // längere Spitze
   let mx = 0;
   for (let i = 0; i <= 100; i++) mx = Math.max(mx, prof(i / 100));
   const left = [];

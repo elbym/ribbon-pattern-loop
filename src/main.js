@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, bodyLookVariant, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, cleanBand, bodyLookVariant, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
 import { createSpineEdit } from './spine-edit.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
@@ -45,7 +45,7 @@ const pushState = () => {
   const snap =
     mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye }
     : mode === 'lilie' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, bloom: s.bloom, turn: s.turn, open: s.open }
-    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single }
+    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single, band: s.band }
     : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
@@ -454,7 +454,14 @@ function drawLilyKit() {
 // Leitkurve mit Anfassern in der Vorschau; gezeichnet wird immer ein Paar (außer „Nur eine Seite“).
 const kId = (k) => 'k' + k[0].toUpperCase() + k.slice(1);
 const spineLength = (pts) => makeSpine(pts).length;
-const bodyFolds = (o) => renderBody(o).fold;
+// Look „Band“: Muster aus dem Reiter Band (bei der ersten Wahl kopiert). Eigene Formen gelten immer die aktuellen.
+const bandSnapshot = () => ({
+  seed: state.seed, style: state.style, complexity: state.complexity, symmetric: state.symmetric, strokeWidth: state.stroke,
+  opts: state.opts, kit: state.kit, tile: state.length / state.repeats,
+});
+const maskObj = (m) => Object.fromEntries(OPTIONS.map((o, i) => [o.key, !!(m & (1 << i))]));
+const bodyInput = (o) => ({ ...o, band: o.band ? { ...o.band, opts: maskObj(o.band.opts), shapes: state.shapes } : undefined });
+const bodyFolds = (o) => renderBody(bodyInput(o)).fold;
 const spineEdit = createSpineEdit($('preview'), {
   get: () => ({ pts: body.spine, gap: body.gap }),
   valid: (pts) => !bodyFolds({ ...body, parts: bodyParts(), spine: pts }),
@@ -470,6 +477,7 @@ for (const [key, label] of Object.entries(BODY_LOOKS)) {
     if (key === body.look) return;
     pushState();
     Object.assign(body, { look: key, parts: null });
+    if (key === 'band' && !body.band) body.band = bandSnapshot();
     update();
     drawBodyKit();
   });
@@ -511,6 +519,11 @@ for (const k of ['gap', 'hip']) {
         if (k === 'hip' && body.preset && SPINE_PRESETS[body.preset].hip) $('kGap').value = body.gap = presetGap(body.preset, body.hip);
       }, done));
 }
+$('kTake').addEventListener('click', () => {
+  pushState();
+  body.band = bandSnapshot();
+  update();
+});
 $('kSingle').checked = body.single;
 $('kSingle').addEventListener('change', (e) => {
   pushState();
@@ -520,7 +533,7 @@ $('kSingle').addEventListener('change', (e) => {
 const bodyParts = () => body.parts || cleanBody(bodyLookVariant(body.look, body.seed));
 function drawBodyKit() {
   const parts = bodyParts();
-  refill($('kKit'), controls(bodyPartsFor(parts.count), parts, (k, v, done) => {
+  refill($('kKit'), controls(bodyPartsFor(parts.count, body.look), parts, (k, v, done) => {
     step(() => (body.parts = { ...bodyParts(), [k]: v }), done);
     if (k === 'count' && done) drawBodyKit();
   }, 'kp'));
@@ -666,7 +679,8 @@ function updateLily() {
 }
 
 function updateBody() {
-  current = renderBody({ ...body, parts: bodyParts() });
+  current = renderBody(bodyInput({ ...body, parts: bodyParts() }));
+  $('kTake').hidden = body.look !== 'band';
   showSvg();
   const where = body.preset ? SPINE_PRESETS[body.preset].label : 'eigene Kurve';
   $('desc').textContent = `Körper · ${BODY_LOOKS[body.look]} · ${where} · ${body.single ? 'eine Seite' : 'Paar'}`;
@@ -771,6 +785,7 @@ const bodyParams = () => ({
   ...(body.preset ? { kpr: body.preset } : {}),
   ...(body.single ? { k1: 1 } : {}),
   ...(body.parts ? { kb: packJson(body.parts) } : {}),
+  ...(body.band ? { kband: packJson(body.band) } : {}),
 });
 function writeHash() {
   try {
@@ -838,7 +853,7 @@ function readBody(hash = location.hash.slice(1)) {
   }
   o.single = p.get('k1') === '1';
   const parts = readJson('kb', hash);
-  return { ...o, parts: parts && cleanBody(parts) };
+  return { ...o, parts: parts && cleanBody(parts), band: cleanBand(readJson('kband', hash), STYLES) };
 }
 function readHash(hash = location.hash.slice(1)) {
   try {

@@ -15,7 +15,7 @@ export { FORMS, formsIn } from './shapes.js';
 export { archPath, paisleyUnit, PAISLEY_BODY } from './motifs.js';
 export { dropPath, dropCtrl, leafPath, leafCtrl } from './svg.js';
 export { smoothPath } from './geom.js';
-export { bend, coneMap } from './bend.js';
+export { bend, bendWith, coneMap } from './bend.js';
 export { printPages, PAGE } from './pages.js';
 
 export function generate({ seed, style, complexity, symmetric, length, repeats, strokeWidth, opts = {}, shapes = {}, kit = null }) {

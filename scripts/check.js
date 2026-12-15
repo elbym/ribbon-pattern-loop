@@ -1,7 +1,7 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
 import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
-import { stipple, hatchIn, pointInPoly } from '../src/engine/geom.js';
+import { stipple, hatchIn, pointInPoly, CUTOUTS } from '../src/engine/geom.js';
 import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
@@ -210,6 +210,52 @@ for (const look of Object.keys(LILY_LOOKS))
         // Inhalt jeder Form liegt in keiner anderen (ganz eingeschlossene Formen hätten keinen nahen Rand)
         for (const [i, A] of shapes.entries()) if (!A.strand) for (const B of shapes) if (B.poly && B !== A) assert.ok(!pointInPoly(...A.pts[0], B.poly), `${tag}: Form ${i} liegt in einer anderen`);
       }
+}
+
+// Aussparungen in Strängen: jede Form an jeder Vorlage; schwarzer Steg zum Rand und zwischen Löchern ≥ 0,5 mm
+{
+  const dense = (poly, step = 0.1) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [a, b] = [poly[i], poly[(i + 1) % poly.length]];
+      const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+    }
+    return out;
+  };
+  const near = (A, B) => {
+    let m = Infinity;
+    for (const [x, y] of A) for (const [u, w] of B) m = Math.min(m, Math.hypot(x - u, y - w));
+    return m;
+  };
+  for (const holes of Object.keys(CUTOUTS))
+    for (const [key, pr] of Object.entries(SPINE_PRESETS))
+      for (let seed = 1; seed <= 3; seed++) {
+        const parts = { ...bodyLookVariant('breit', seed), holes, cutBlocks: 0 };
+        const r = renderBody({ seed, look: 'breit', parts, spine: pr.pts, gap: 25 });
+        const tag = `Aussparung ${holes}/${key}/${seed}`;
+        assert.ok(!r.fold && !/NaN/.test(r.svg), `${tag}: kaputt`);
+        r.holes.forEach((hs, i) => {
+          const edge = dense(r.shapes[i], 0.15);
+          hs.forEach((h, j) => {
+            const hd = dense(h);
+            assert.ok(hd.every(([x, y]) => pointInPoly(x, y, r.shapes[i])), `${tag}: Loch ragt aus dem Strang`);
+            assert.ok(near(hd, edge) >= 0.45, `${tag}: Steg zum Rand ${near(hd, edge).toFixed(2)} mm`);
+            for (const h2 of hs.slice(j + 1)) assert.ok(near(hd, dense(h2)) >= 0.45, `${tag}: Steg zwischen Löchern ${near(hd, dense(h2)).toFixed(2)} mm`);
+          });
+        });
+      }
+  // Look „Band“ an jeder Vorlage, auch mit „Balken mit Aussparungen“ im Baukasten
+  for (const [key, pr] of Object.entries(SPINE_PRESETS)) {
+    const kit = kitFrom(compose({ seed: 4, style: 'geometric', complexity: 0.5, symmetric: true }));
+    kit.rows.splice(1, 0, { type: 'sep', kind: 'inlay', size: 1, open: false, hole: 'kreuz' });
+    for (const ends of ['spitz', 'tropfen', 'gerade']) {
+      const r = renderBody({ seed: 1, look: 'band', parts: { ...bodyLookVariant('band', 1), bandEnds: ends }, spine: pr.pts, gap: 25,
+        band: { seed: 4, style: 'geometric', complexity: 50, symmetric: true, strokeWidth: 0.5, opts: { weight: true }, kit, tile: 18 } });
+      assert.ok(!r.fold && !/NaN|Infinity/.test(r.svg) && r.svg.includes('evenodd'), `Band ${key}/${ends}: kaputt`);
+      assert.ok(!/#(?!000\b)[0-9a-f]{3,6}|white|#fff/i.test(body(r.svg)), `Band ${key}/${ends}: nicht nur Schwarz`);
+    }
+  }
 }
 
 console.log('Alles in Ordnung.');

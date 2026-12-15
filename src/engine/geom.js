@@ -270,3 +270,51 @@ export function taperStroke(pts, width, ends = ['spitz', 'spitz'], slant = 1) {
   const l = ends[0] === 'schräg' ? left.filter((_, i) => S[i] >= slant * 2 * W[0]) : left;
   return [...l, ...(ends[1] === 'rund' ? round(last, 1) : []), ...r.reverse(), ...(ends[0] === 'rund' ? round(0, -1) : [])];
 }
+
+/** Aussparungen: einfache Formen, die als Löcher (Haut) aus schwarzen Flächen ausgespart werden. */
+export const CUTOUTS = { raute: 'Raute', kreuz: 'Kreuz', pfeil: 'Pfeilspitze', keil: 'Doppelkeil', strich: 'Querstrich', haken: 'Haken' };
+/** Kleinste Aussparung und kleinste schwarze Brücke (zwischen Löchern und zum Rand) in mm. */
+export const CUT_MIN = 0.8;
+export const CUT_BRIDGE = 0.5;
+
+/**
+ * Eine Aussparung mit Mitte (cx, cy) und Höhe hh (quer zur Laufrichtung). Arme und Stege sind mindestens CUT_MIN breit,
+ * schwarze Stege innerhalb einer Form mindestens CUT_BRIDGE. Gibt { w: Breite in Laufrichtung, polys } zurück.
+ */
+export function cutoutShape(kind, cx, cy, hh) {
+  const t = Math.max(CUT_MIN, hh * 0.32);
+  const at = (pts) => pts.map(([x, y]) => [cx + x, cy + y]);
+  const h = hh / 2;
+  if (kind === 'kreuz') {
+    const b = t / 2;
+    const a = h * Math.SQRT2 - b;
+    const plus = [[b, a], [b, b], [a, b], [a, -b], [b, -b], [b, -a], [-b, -a], [-b, -b], [-a, -b], [-a, b], [-b, b], [-b, a]];
+    const r = Math.SQRT1_2;
+    return { w: hh, polys: [at(plus.map(([x, y]) => [(x - y) * r, (x + y) * r]))] };
+  }
+  if (kind === 'pfeil') {
+    const w = Math.max(hh * 0.8, 2 * t);
+    const q = w / 2;
+    return { w, polys: [at([[-q, -h], [-q + t, -h], [q, 0], [-q + t, h], [-q, h], [q - t, 0]])] };
+  }
+  if (kind === 'keil') {
+    const g = CUT_BRIDGE / 2;
+    const q = Math.max(hh * 0.8, g + CUT_MIN * 1.5);
+    return { w: 2 * q, polys: [at([[-g, -h], [-g, h], [-q, 0]]), at([[g, -h], [q, 0], [g, h]])] };
+  }
+  if (kind === 'strich') return { w: t, polys: [at([[-t / 2, -h], [t / 2, -h], [t / 2, h], [-t / 2, h]])] };
+  if (kind === 'haken') {
+    const w = Math.max(hh * 1.1, 2 * t + CUT_BRIDGE + 0.1);
+    const q = w / 2;
+    const foot = h * 0.2;
+    return { w, polys: [at([[-q, -h], [q, -h], [q, foot], [q - t, foot], [q - t, -h + t], [-q + t, -h + t], [-q + t, h], [-q, h]])] };
+  }
+  const w = hh * 1.2; // raute
+  return { w, polys: [at([[0, -h], [w / 2, 0], [0, h], [-w / 2, 0]])] };
+}
+
+/** Höhe der Aussparung in einer schwarzen Fläche der Dicke d (0, wenn zu dünn). */
+export const cutoutHeight = (d, frac = 0.6) => {
+  const hh = Math.min(d * frac, d - 2 * CUT_BRIDGE);
+  return hh >= CUT_MIN ? hh : 0;
+};

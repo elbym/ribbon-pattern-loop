@@ -9,6 +9,7 @@
 import { createRng } from './rng.js';
 import { MOTIFS, SEPARATORS, separatorHeight, drawSeparator } from './motifs.js';
 import { n } from './svg.js';
+import { CUTOUTS } from './geom.js';
 import { MAX_STRANDS } from './body.js';
 
 const bool = (label, def = false) => ({ type: 'bool', label, def });
@@ -55,6 +56,7 @@ export const PARTS = {
     r: num('Punktgröße', 0.1, 0.42, 0.01, 0.26),
     ring: bool('Als Ring'),
     alt: bool('Kleine Punkte dazwischen'),
+    cluster: pick('Anordnung', { single: 'einzeln', diamond: 'Raute aus 4 Punkten' }),
   },
   beads: { kind: pick('Form', { circle: 'Ringe', oval: 'Ovale', u: 'Schlaufen', ufill: 'Schlaufen schwarz' }) },
   ladder: { kind: pick('Form', { line: 'Striche', bar: 'Balken' }) },
@@ -212,6 +214,7 @@ export const SEP_PARTS = {
   kind: pick('Art', Object.fromEntries(Object.entries(SEPARATORS).map(([k, s]) => [k, s.label]))),
   size: num('Höhe', 0.5, 5, 0.1, 1),
   open: bool('Am Mittelstück unterbrochen'),
+  hole: pick('Aussparung (nur „Balken mit Aussparungen“)', CUTOUTS),
 };
 export const FX_PARTS = {
   echoStyle: pick('Begleitlinie', { line: 'Linie', dots: 'Punkte', none: 'keine' }),
@@ -305,7 +308,7 @@ export function thumb(row) {
   if (row.type === 'sep') {
     h = 8;
     const sh = separatorHeight(row.kind, 0.7, w, row.size);
-    s = `<g transform="translate(0 ${n((h - sh) / 2)})">${drawSeparator(row.kind, w, sh, 0.7)}</g>`;
+    s = `<g transform="translate(0 ${n((h - sh) / 2)})">${drawSeparator(row.kind, w, sh, 0.7, { w: w / 2, hole: row.hole })}</g>`;
   } else {
     h = w * row.aspect;
     const ctx = { sw: 0.7, thinW: 0.4, thin: (x) => (x ? `<g stroke-width="0.4">${x}</g>` : x), echoGap: 0, echoStyle: 'line', dotwork: false, shapes: {} };
@@ -379,8 +382,32 @@ export const BODY_PARTS = {
   featherLen: num('Länge der Federstriche in mm', 3, 15, 0.1, 8),
   hooks: num('Haken', 0, 30, 1, 0),
   hookLen: num('Länge der Haken in mm', 3, 15, 0.1, 6),
+  holes: pick('Aussparungen im breitesten Strang', { none: 'keine', ...CUTOUTS }),
+  holeSize: num('Größe der Aussparungen', 0.3, 0.9, 0.01, 0.6),
+  bandEnds: pick('Enden des Bandes', { spitz: 'Spitze', tropfen: 'Tropfen', gerade: 'gerade' }),
+  bandTip: num('Länge der Enden (× Bandhöhe)', 0.2, 1.5, 0.01, 0.6),
 };
 export const cleanBody = (raw) => cleanAll(BODY_PARTS, raw);
+/**
+ * Muster für den Look „Band“ (aus dem Reiter Band übernommen, steht im Link als kband). opts = Bitmaske wie o= im Link,
+ * tile = Kachelbreite in mm. Gibt null zurück, wenn das Muster unbrauchbar ist.
+ */
+export function cleanBand(raw, styles) {
+  const r = obj(raw);
+  const seed = Math.floor(Number(r.seed));
+  if (!(seed > 0) || typeof r.style !== 'string' || !Object.hasOwn(styles, r.style)) return null;
+  const clamp = (v, lo, hi, def) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : def);
+  return {
+    seed, style: r.style, complexity: clamp(r.complexity, 0, 100, 55), symmetric: r.symmetric === true,
+    strokeWidth: clamp(r.strokeWidth, 0.2, 1.5, 0.5), opts: Math.round(clamp(r.opts, 0, 255, 0)),
+    kit: cleanKit(r.kit), tile: clamp(r.tile, 2, 100, 20),
+  };
+}
 /** Bausteine, die zur gewählten Anzahl Stränge passen (für die Oberfläche). */
-export const bodyPartsFor = (count) =>
-  Object.fromEntries(Object.entries(BODY_PARTS).filter(([k]) => !/^[wyab]\d$/.test(k) || +k.slice(1) <= count));
+const BAND_KEYS = ['bandEnds', 'bandTip'];
+export const bodyPartsFor = (count, look) =>
+  Object.fromEntries(
+    Object.entries(BODY_PARTS).filter(([k]) =>
+      look === 'band' ? BAND_KEYS.includes(k) : !BAND_KEYS.includes(k) && (!/^[wyab]\d$/.test(k) || +k.slice(1) <= count)
+    )
+  );

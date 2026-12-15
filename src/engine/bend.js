@@ -149,10 +149,23 @@ export function bend(band, { lower, dist }) {
   const [y0, H] = band.svg.match(/viewBox="0 (\S+) \S+ (\S+)"/).slice(1).map(Number);
   // Der Bogen darf sich nicht schließen und muss innen noch Platz haben
   if (angle > 5.5 || Math.min(Math.abs(R - y0), Math.abs(R - y0 - H)) < H * 0.25 || (R - y0) * (R - y0 - H) <= 0) return null;
+  return bendWith(band, map, ` umfang_unten=${lower}mm messabstand=${dist}mm`);
+}
 
+/**
+ * Biegt ein gerades Band mit einer beliebigen Abbildung map([x, y]) → [x, y] (Kegelform, Leitkurve).
+ * note wird an <desc> angehängt. extent: x-Bereich, der in die Maße eingeht (Standard: das Band selbst; größer, wenn
+ * außerhalb des Ausschnitts noch etwas gezeichnet ist, z. B. Spitzen an den Enden).
+ */
+export function bendWith(band, map, note = '', [ex0, ex1] = [0, band.width]) {
+  const L = band.width;
+  const [y0, H] = band.svg.match(/viewBox="\S+ (\S+) \S+ (\S+)"/).slice(1).map(Number);
   const outline = `M0 ${y0}H${L}V${y0 + H}H0Z`;
   const edge = [];
-  for (let i = 0; i <= 200; i++) edge.push(map([(L * i) / 200, y0]), map([(L * i) / 200, y0 + H]));
+  for (let i = 0; i <= 200; i++) {
+    const x = ex0 + ((ex1 - ex0) * i) / 200;
+    edge.push(map([x, y0]), map([x, y0 + H]));
+  }
   const xs = edge.map((p) => p[0]);
   const ys = edge.map((p) => p[1]);
   const [bx, by] = [Math.min(...xs), Math.min(...ys)];
@@ -197,7 +210,7 @@ export function bend(band, { lower, dist }) {
       return `<path d="${bendPath(d, f)}"${keep}/>`;
     });
 
-  const desc = band.svg.match(/<desc>(.*?)<\/desc>/s)[1] + ` umfang_unten=${lower}mm messabstand=${dist}mm`;
+  const desc = band.svg.match(/<desc>(.*?)<\/desc>/s)[1] + note;
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(bw)}mm" height="${n(bh)}mm" viewBox="${n(bx)} ${n(by)} ${n(bw)} ${n(bh)}">` +
     `<desc>${desc}</desc><defs><clipPath id="band"><path d="${bendPath(outline, map)}"/></clipPath></defs>${inner}</svg>`;

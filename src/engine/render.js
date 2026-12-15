@@ -76,7 +76,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       const h = separatorHeight(row.kind, sw, w, row.size);
       // Äußere Linien können am Mittelstück unterbrochen sein, sonst laufen sie quer hindurch
       const spans = row.open && medallion ? [[0, medallion.cx - medallion.R], [medallion.cx + medallion.R, L]] : [[0, L]];
-      for (const [a, b] of spans) parts.push(`<g transform="translate(${n(a)} ${n(y)})">${drawSeparator(row.kind, b - a, h, sw)}</g>`);
+      for (const [a, b] of spans) parts.push(`<g transform="translate(${n(a)} ${n(y)})">${drawSeparator(row.kind, b - a, h, sw, { w, x0: a, hole: row.hole })}</g>`);
       y += h;
       bottom = Math.max(bottom, y);
       return;

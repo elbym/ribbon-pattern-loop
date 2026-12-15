@@ -26,7 +26,7 @@
 //   shapes      eigene Formen aus dem Form-Editor { arch, paisley, drop, leaf } (jeweils optional)
 
 import { n, path, circle, line, poly, g, dropPath, dropCtrl, hangDrop, halfDisc, halfArc, leafPath, leafCtrl } from './svg.js';
-import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample, hatchIn } from './geom.js';
+import { arcPts, cubicPts, quadPts, join, mapPts, smoothPath, resample, hatchIn, cutoutShape, cutoutHeight } from './geom.js';
 import { KNOT } from './knot.js';
 import { PEACOCK } from './feather.js';
 import { MANDALA, SWAG } from './lace.js';
@@ -353,6 +353,15 @@ export const MOTIFS = {
     variant: (rng) => ({ r: rng.range(0.2, 0.32), alt: rng.chance(0.5), ring: rng.chance(0.3) }),
     draw(w, h, p, { sw }) {
       const r = Math.min(w, h) * p.r;
+      // Raute aus 4 Punkten (nur aus dem Baukasten, nicht gewürfelt). Lücke zwischen Nachbarpunkten ≥ 0,3 mm inkl. Kontur.
+      if (p.cluster === 'diamond') {
+        const q = r * 0.42;
+        const d = Math.min(w, h) * 0.5 - q - sw / 2;
+        if (d * Math.SQRT2 - 2 * q - sw >= 0.3) {
+          const body = [[0, -d], [d, 0], [0, d], [-d, 0]].map(([x, y]) => circle(w / 2 + x, h / 2 + y, q)).join('');
+          return { body, edge: p.alt ? circle(0, h / 2, Math.max(q * 0.8, sw * 0.7)) : '' };
+        }
+      }
       let body = circle(w / 2, h / 2, r, !p.ring);
       if (p.ring) body += circle(w / 2, h / 2, Math.max(r * 0.35, sw * 0.7));
       const edge = p.alt ? circle(0, h / 2, Math.max(r * 0.4, sw * 0.7)) : '';
@@ -743,6 +752,7 @@ export const SEPARATORS = {
   double: { label: 'Doppellinie' },
   thick: { label: 'Balken' },
   gap: { label: 'Abstand' },
+  inlay: { label: 'Balken mit Aussparungen' },
 };
 
 /** Höhe einer Trennlinie in mm, abhängig von Linienstärke und Kachelbreite. */
@@ -751,12 +761,33 @@ export function separatorHeight(kind, sw, w, size = 1) {
   if (kind === 'gap') return Math.max(sw * 2, w * 0.08);
   if (kind === 'single') return sw;
   if (kind === 'thick') return Math.max(sw * 2.5, w * 0.06);
+  if (kind === 'inlay') return Math.max(2.4, w * 0.16);
   return sw * 2 + Math.max(sw * 1.5, w * 0.05); // double
 }
 
-export function drawSeparator(kind, L, h, sw) {
+/**
+ * @param {object} o  nur für 'inlay': w = Kachelbreite (Löcher wiederholen sich je Kachel, nahtlos),
+ *                    x0 = Lage dieses Stücks im Band (bei unterbrochenen Linien), hole = Form der Aussparung
+ */
+export function drawSeparator(kind, L, h, sw, { w = L, x0 = 0, hole = 'raute' } = {}) {
   if (kind === 'gap') return '';
   if (kind === 'thick') return `<rect x="0" y="0" width="${n(L)}" height="${n(h)}" fill="#000" stroke="none"/>`;
+  if (kind === 'inlay') {
+    // Schwarzer Streifen, Löcher als Teil desselben Pfads (evenodd): keine weißen Flächen auf Schwarz
+    let d = `M0 0H${n(L)}V${n(h)}H0Z`;
+    const hh = cutoutHeight(h);
+    if (hh) {
+      const cw = cutoutShape(hole, 0, 0, hh).w;
+      const k = Math.max(1, Math.floor(w / (cw + Math.max(0.6, hh * 0.6))));
+      const step = w / k;
+      for (let i = Math.floor(x0 / step); (i + 0.5) * step - x0 <= L; i++) {
+        const cx = (i + 0.5) * step - x0;
+        if (cx - cw / 2 < 0 || cx + cw / 2 > L) continue;
+        for (const poly of cutoutShape(hole, cx, h / 2, hh).polys) d += 'M' + poly.map(([x, y]) => `${n(x)} ${n(y)}`).join('L') + 'Z';
+      }
+    }
+    return `<path d="${d}" fill="#000" stroke="none" fill-rule="evenodd"/>`;
+  }
   if (kind === 'single') return line(0, h / 2, L, h / 2);
   return line(0, sw / 2, L, sw / 2) + line(0, h - sw / 2, L, h - sw / 2);
 }

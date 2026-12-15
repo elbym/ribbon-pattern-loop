@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const PLACES = {
   oberschenkel: { label: 'Oberschenkel', src: oberschenkel, girth: 550, tilt: 15, points: [[432, 464], [358, 606], [354, 420], [286, 549]] },
   oberarm: { label: 'Oberarm', src: oberarm, girth: 320, tilt: 10, points: [[300, 431], [519, 369], [330, 527], [536, 465]] },
-  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[408, 392], [532, 348], [441, 486], [565, 442]] },
+  unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[355, 257], [476, 202], [387, 336], [508, 276]] },
   wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[159, 347], [333, 292], [199, 467], [373, 412]] },
 };
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];

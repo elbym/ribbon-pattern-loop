@@ -224,12 +224,17 @@ function drawBody(spine, p) {
   }
 
   // Aussparungen (Haut) mittig im Strang, nur wo er breit genug ist; Abstand zum Rand und untereinander ≥ CUT_BRIDGE
-  const holesFor = (smp, ends) => {
+  const holesFor = (smp, ends, o) => {
     if (p.holes === 'none' || smp.length < 2) return [];
     const out = [];
     const first = smp[0][0];
     const span = smp[smp.length - 1][0] - first;
     const at = (x) => smp[Math.max(0, Math.min(smp.length - 1, Math.round(((x - first) / span) * (smp.length - 1))))];
+    // Rand des Strangs fein abgetastet, auf der Kurve gemessen (Innenseite von Biegungen wird gestaucht)
+    const rim = dotGrid(0.5);
+    densify(o, 0.15).forEach((q) => rim.add(...spine.map(q)));
+    const shape = o.map((q) => spine.map(q));
+    let prev = dotGrid(0.5);
     // schräge Enden schneiden in den Strang hinein
     const a = first + (ends[0] === 'schräg' ? p.slant * smp[0][3] : 0) + CUT_BRIDGE;
     const b = first + span - (ends[1] === 'schräg' ? p.slant * smp[smp.length - 1][3] : 0) - CUT_BRIDGE;
@@ -241,7 +246,17 @@ function drawBody(spine, p) {
         x += 0.5;
         continue;
       }
-      out.push(...cutoutShape(p.holes, c, at(c)[4], hh).polys.map((q) => mapAll(densify(q, 0.5))));
+      const hs = cutoutShape(p.holes, c, at(c)[4], hh).polys.map((q) => mapAll(densify(q, 0.5)));
+      const pts = hs.flatMap((q) => densify(q, 0.1));
+      const slack = CUT_BRIDGE - 0.03; // Rand ist auf 0,15 mm abgetastet
+      // kein Punkt nah am Rand: dann liegt jedes Loch ganz drinnen oder ganz draußen, ein Punkt je Loch genügt
+      if (pts.some(([u, w]) => rim.taken(u, w, slack) || prev.taken(u, w, slack)) || !hs.every((q) => pointInPoly(...q[0], shape))) {
+        x += 0.5;
+        continue;
+      }
+      out.push(...hs);
+      prev = dotGrid(0.5);
+      pts.forEach((q) => prev.add(...q));
       x = c + cw / 2 + Math.max(0.6, hh * 0.6);
     }
     return out;
@@ -255,7 +270,7 @@ function drawBody(spine, p) {
     if (!o) continue;
     polys.push(mapAll(o));
     owner.push(st.i);
-    holes.push(st === strands[main] ? holesFor(smp, ends) : []);
+    holes.push(st === strands[main] ? holesFor(smp, ends, o) : []);
   }
 
   // 4. Stränge, die sich nicht berühren, aber zu nahe kommen (z. B. Enden hintereinander): späterer Strang entfällt.
@@ -383,15 +398,16 @@ const pathOf = (poly, dx) => 'M' + poly.map(([x, y]) => `${n(x + dx)} ${n(y)}`).
 
 /**
  * Körperform als eigenständiges SVG in Millimetern.
- * @param {object} o { seed, look, parts, spine: Punkte, gap, single }
+ * @param {object} o { seed, look, parts, spine: Punkte, gap, single, band, quick }
+ *   quick (Look „Band“, beim Ziehen): das zuletzt gerenderte gerade Band nur strecken und neu biegen.
  * @returns {{ svg, width, height, fold, shapes, dots, halves?: [svgRechts, svgLinks] }}
  *   shapes/dots: rechte Seite in Endkoordinaten (für die Prüfung), halves: je Seite mit Mittelachse (für den Druck).
  */
-export function renderBody({ seed, look = 'fein', parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT }) {
+export function renderBody({ seed, look = 'fein', parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false }) {
   if (!Object.hasOwn(BODY_LOOKS, look)) look = 'fein';
   const p = parts || bodyLookVariant(look, seed);
   const spine = makeSpine(pts);
-  if (look === 'band') return renderBand({ seed, p, spine, pts, gap, single, band, parts });
+  if (look === 'band') return renderBand({ seed, p, spine, pts, gap, single, band, parts, quick });
   const f = drawBody(spine, p);
 
   // Mittelachse: Beide Hälften berühren sich oder lassen 0,3 mm Platz (Lücke = 2 · Abstand zur Achse).
@@ -454,9 +470,16 @@ function straightBand(b, L) {
   return render(design, { length: L, repeats, strokeWidth: b.strokeWidth, opts: b.opts || {}, shapes: b.shapes || {} });
 }
 
-function renderBand({ seed, p, spine, pts, gap, single, band: b, parts }) {
+let lastFlat = null; // { key, L, flat }: zuletzt gerendertes gerades Band (für quick)
+
+function renderBand({ seed, p, spine, pts, gap, single, band: b, parts, quick }) {
   const L = spine.length;
-  const flat = straightBand(b, L);
+  const key = JSON.stringify(b);
+  // Beim Ziehen: gerades Band nicht neu rendern, sondern auf die neue Länge strecken (Kacheln gehen dann erst beim
+  // Loslassen wieder auf)
+  if (!quick || lastFlat?.key !== key) lastFlat = { key, L, flat: straightBand(b, L) };
+  const { flat, L: Lf } = lastFlat;
+  const sc = L / Lf;
   const [vy, vh] = flat.svg.match(/viewBox="\S+ (\S+) \S+ (\S+)"/).slice(1).map(Number);
   const mid = vy + vh / 2;
   const sw = b.strokeWidth;
@@ -465,7 +488,7 @@ function renderBand({ seed, p, spine, pts, gap, single, band: b, parts }) {
   const tip = p.bandEnds === 'gerade' ? 0 : Math.max(2, p.bandTip * (bot - top)); // Länge relativ zur Bandhöhe
   const stroke = (q) => taperStroke(q, () => sw, ['rund', 'rund']);
   const ends = [];
-  for (const [x, dir] of [[0, -1], [L, 1]]) {
+  for (const [x, dir] of [[0, -1], [Lf, 1]]) {
     if (!tip) continue;
     const at = (t, y) => [x + dir * t, y];
     if (p.bandEnds === 'spitz') {
@@ -481,12 +504,13 @@ function renderBand({ seed, p, spine, pts, gap, single, band: b, parts }) {
   let fold = false;
   const map = ([x, y]) => {
     const yy = y - mid;
-    if (1 - spine.at(Math.max(0, Math.min(L, x))).k * yy < 0.05) fold = true;
-    const [px, py] = spine.map([x, yy]);
+    const xs = x * sc;
+    if (1 - spine.at(Math.max(0, Math.min(L, xs))).k * yy < 0.05) fold = true;
+    const [px, py] = spine.map([xs, yy]);
     return [px + gap, py];
   };
-  for (let i = 0; i <= 100; i++) map([(L * i) / 100, vy]), map([(L * i) / 100, vy + vh]); // Überschlag prüfen
-  const bent = bendWith(flat, map, '', [-tip, L + tip]);
+  for (let i = 0; i <= 100; i++) map([(Lf * i) / 100, vy]), map([(Lf * i) / 100, vy + vh]); // Überschlag prüfen
+  const bent = bendWith(flat, map, '', [-tip, Lf + tip]);
   const endPolys = ends.map((q) => q.map(map));
   const inner = bent.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(/<desc>.*?<\/desc>/s, '');
   const endSvg = endPolys.length ? `<g fill="#000">${endPolys.map((q) => `<path d="${pathOf(q, 0)}"/>`).join('')}</g>` : '';

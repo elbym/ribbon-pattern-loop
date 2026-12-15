@@ -461,7 +461,7 @@ const bandSnapshot = () => ({
 });
 const maskObj = (m) => Object.fromEntries(OPTIONS.map((o, i) => [o.key, !!(m & (1 << i))]));
 const bodyInput = (o) => ({ ...o, band: o.band ? { ...o.band, opts: maskObj(o.band.opts), shapes: state.shapes } : undefined });
-const bodyFolds = (o) => renderBody(bodyInput(o)).fold;
+const bodyFolds = (o) => renderBody({ ...bodyInput(o), quick: true }).fold; // Überschlag hängt nicht vom Strecken ab
 const spineEdit = createSpineEdit($('preview'), {
   get: () => ({ pts: body.spine, gap: body.gap }),
   valid: (pts) => !bodyFolds({ ...body, parts: bodyParts(), spine: pts }),
@@ -679,7 +679,7 @@ function updateLily() {
 }
 
 function updateBody() {
-  current = renderBody(bodyInput({ ...body, parts: bodyParts() }));
+  current = renderBody({ ...bodyInput({ ...body, parts: bodyParts() }), quick: dragging });
   $('kTake').hidden = body.look !== 'band';
   showSvg();
   const where = body.preset ? SPINE_PRESETS[body.preset].label : 'eigene Kurve';

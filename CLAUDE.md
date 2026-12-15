@@ -38,7 +38,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   knot.js          Keltische Knoten (Flechtband auf diagonalem Raster), als Motiv `knot` eingebunden
   lace.js          Spitzenband: Motive `mandala` (Halb-Mandala) und `swag` (Punktgirlande)
   garter.js        Strumpfband: Motive `heart`, `scroll`, `rosette`
-  bend.js          Kegelform: biegt das fertige SVG zum Bogen (ohne DOM)
+  bend.js          Kegelform: biegt das fertige SVG zum Bogen (ohne DOM); `bendWith` biegt mit beliebiger Abbildung
   limb.js          Vorschau auf der Haut: Band -> Zylinder im Foto (nur Geometrie)
   pages.js         A4-Druckseiten mit Passkreuzen
   feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
@@ -216,7 +216,8 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   `shadeFrom`, `anther`, `droop`, `taper`, `leafS`, `slimBuds`, `trail: 'spray'`). Die Streupunkte haben einen eigenen Zufallsstrom.
 
 ### Körperformen (`spine.js`, `body.js`, `src/spine-edit.js`, Reiter „Körper“)
-- Plan und weitere Stufen: `docs/plan-huefte-bauch.md`. Umgesetzt ist Stufe 1 (Look-Gruppe „Schwung“).
+- Plan und weitere Stufen: `docs/plan-huefte-bauch.md`. Umgesetzt sind Stufe 1 (Look-Gruppe „Schwung“) und Stufe 2
+  (Aussparungen, Look „Band“).
 - Leitkurve: Punkte in mm, x ab der Mittelachse (rechte Körperseite), y nach unten. 4 Punkte = ein Stück, 7 = zwei Stücke;
   am Übergang hält `smoothSpine` C2, J, C3 auf einer Geraden. `cleanSpine` prüft Punkte aus dem Hash (Rahmen `FRAME`).
 - Gezeichnet wird gerade in (s, y) und mit `spine.map` auf die Kurve gelegt. Überschlag (1 − k·y ≤ 0) meldet `fold`; die
@@ -232,6 +233,19 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   `bodyPartsFor(count)` zeigt nur die Regler der vorhandenen Stränge.
 - Zustand `body` in main.js, Hash: `kseed`, `klook`, `ksp` (Punkte auf 0,5 mm), `kpr` (Vorlage), `kg` (Abstand zur Mitte),
   `kh` (Hüftknochen), `k1` (nur eine Seite), `kb` (Bausteine). Achtung: `k` allein ist die Kegelform des Bandes.
+- Aussparungen (`CUTOUTS`, `cutoutShape`, `cutoutHeight` in geom.js): Löcher im selben Pfad (`fill-rule="evenodd"`), Loch
+  ≥ `CUT_MIN` 0,8 mm, schwarzer Steg ≥ `CUT_BRIDGE` 0,5 mm. In body.js (`holesFor`) nur im breitesten Strang; Abstände werden
+  auf der gebogenen Form gemessen (Punktraster), weil die Innenseite von Biegungen gestaucht wird. `holes` wird im Look
+  „Breite Stränge“ **am Ende** gewürfelt, damit ältere Werte gleich bleiben.
+- Look „Band“ (`renderBand`): gerades Band aus `compose` + `applyKit` + `render`, Länge = Kurvenlänge, Kachelbreite `tile`
+  bleibt, mittig auf die Kurve gebogen mit `bendWith(band, map, …)` aus bend.js (die Kegelform nutzt dieselbe Funktion).
+  Muster kommt aus dem Reiter Band (`bandSnapshot` in main.js, beim ersten Wählen des Looks oder per Knopf `kTake`), im Hash
+  als `kband` (JSON, immer durch `cleanBand` in kit.js, darin `cleanKit`). Ohne übernommenes Muster gilt `BAND_DEFAULT`.
+  Enden `bandEnds` (spitz / tropfen / gerade), Länge `bandTip` × Bandhöhe; `bodyPartsFor(count, look)` zeigt nur diese.
+- Beim Ziehen (`quick: true`) wird das zuletzt gerenderte gerade Band nur gestreckt und neu gebogen; beim Loslassen
+  rendert `update()` es für die neue Länge neu, damit die Kacheln aufgehen.
+- Nur über den Baukasten, nicht gewürfelt (sonst ändern sich alte Seeds): Trennlinie `inlay` „Balken mit Aussparungen“
+  (Feld `hole` in `SEP_PARTS`) und `dots` mit `cluster: 'diamond'` (Punktraute).
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
   Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur).
 

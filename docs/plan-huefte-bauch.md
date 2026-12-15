@@ -127,6 +127,12 @@ und `npm run check` keine Lücke < 0,3 mm findet.
 
 ## Stufe 2: Aussparungen und Look „Band“ (Gruppen B und C)
 
+**Stand:** umgesetzt. Abweichungen: Aussparungen nur im breitesten Strang. `inlay` und die Punktraute gibt es nur über den
+Baukasten (würfeln würde alte Seeds ändern). Enden des Bandes: spitz, Tropfen (statt allgemein „Abschluss“) oder gerade.
+Offen: Bei Vorlagen, die die Mitte treffen (Beckenlinie), überschneiden sich die beiden Hälften des Bandes an der Achse; die
+Regel „überlappen oder 0,3 mm Lücke“ aus 1.2 gilt im Look „Band“ noch nicht. Die Spitze beginnt am äußersten Rand der
+Zeichnung, nicht an der äußersten Trennlinie.
+
 ### 2.1 Aussparungen (`geom.js`)
 
 - Helfer `cutouts(region, shape, size, gap)`: einfache Formen entlang eines Strangs, als Löcher im selben Pfad (`evenodd`).

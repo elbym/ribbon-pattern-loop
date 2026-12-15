@@ -18,6 +18,7 @@ npm run build            # dist/index.html – EINE Datei, JS+CSS eingebettet
 npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rsvg-convert da ist)
                          # Argumente: [stil] [anzahl] [startSeed] [optionen] [länge] [dichte]; je Seed 3 Varianten
 npm run render -- feder 4 1      # Einzelfedern
+npm run render -- lilie 4 1      # Lilien (alle Looks)
 ```
 
 `npm run check` prüft Baukasten = Würfel, Punktabstände, Netz und Kegelform. Sonst gibt es **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
@@ -42,6 +43,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   feather.js       Pfauenfeder: Motiv `peacock` fürs Band und Einzelfeder (`renderFeather`)
   kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
   plume.js         Einzelfeder in den Looks fließend, Ornament, Locken (`drawPlume`)
+  lily.js          Lilie als Einzelmotiv (`renderLily`): 3D-Blüte, Knospen, Blätter, verdeckte Linien
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -189,6 +191,18 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   Ohne `flook` gilt „Klassisch“ (alte Links).
 - Neuer Feder-Regler: Eintrag in `FEATHER_PARAMS` und `<input id="f…">` + `<output id="f…Out">` in `index.html`;
   Grenzen, Anbindung und Hash kommen aus `FEATHER_PARAMS`.
+
+### Lilie (`lily.js`, Reiter „Lilie“)
+- Blüte = kleines 3D-Modell: sechs Blütenblätter (Mittellinie + Breite, Innenseite leicht gewölbt) um die Achse.
+  Blickwinkel `turn` kippt die Achse zum Betrachter (0 = seitlich, 100 = von vorn), senkrecht projiziert.
+- Verdeckte Linien: jedes Teil hat `z` und eine Umrissfläche `occ`; Linien werden dort abgeschnitten, wo ein Teil mit
+  größerem z davor liegt (Enden per Halbierung genau an den Rand). Reihenfolge: Blüten > Knospen > Stiele > Blätter > Beiwerk.
+- Schwarze Flächen (Blätter „schwarz“/„halb schwarz“) nur, wenn nichts davor liegt, sonst Umriss. Stiele zählen dabei
+  nicht (schwarz auf schwarz). Knospen und Blätter probieren mehrere Lagen und nehmen die mit der wenigsten Überdeckung.
+- Sprenkel, Punktschattierung, Punktspur: Punktraster `ink` hält 0,3 mm Abstand zu allem Gezeichneten (`npm run check` prüft Punkte).
+- Wie die Feder: eigener Zustand `lily`, eigene Nummer und eigener Zurück-Verlauf. Hash-Präfix `li` (`liseed`, `lilook`,
+  `lib` = Bausteine, immer durch `cleanLily`). Looks = Startwerte (`lilyVariant`), Regler aus `LILY_PARAMS`,
+  Bausteine aus `LILY_PARTS` (kit.js), gewürfelte Regler aus `lilySliders(look, seed)`.
 
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.

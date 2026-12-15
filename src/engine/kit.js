@@ -314,3 +314,29 @@ export function thumb(row) {
   }
   return `<svg viewBox="-1 -1 ${w + 2} ${n(h + 2)}" aria-hidden="true"><g fill="none" stroke="#000" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">${s}</g></svg>`;
 }
+
+/** Bausteine der Lilie (Felder aus lilyVariant). */
+export const LILY_PARTS = {
+  flowers: num('Blüten', 1, 3, 1, 1),
+  petalWidth: num('Breite der Blütenblätter', 0.2, 0.55, 0.01, 0.38),
+  recurve: num('Spitzen zurückgebogen', 0, 1.6, 0.05, 0.8),
+  lean: num('Neigung der Blüte', -1.5, 1.5, 0.05, 0.5),
+  stamens: num('Staubblätter', 0, 6, 1, 6),
+  spots: num('Sprenkel', 0, 1, 0.05, 0.4),
+  midrib: bool('Mittellinie in den Blütenblättern', true),
+  shade: num('Punktschattierung', 0, 1, 0.05, 0),
+  bold: num('Kontur kräftiger', 1, 2.2, 0.05, 1),
+  buds: num('Knospen', 0, 3, 1, 1),
+  budLen: num('Länge der Knospen', 0.12, 0.35, 0.01, 0.22),
+  leaves: num('Blätter', 0, 7, 1, 2),
+  leafLen: num('Länge der Blätter', 0.12, 0.45, 0.01, 0.26),
+  leafWidth: num('Breite der Blätter', 0.06, 0.3, 0.01, 0.16),
+  leafStyle: pick('Blätter', { line: 'Umriss mit Ader', dots: 'Punktschattiert', half: 'halb schwarz', solid: 'schwarz' }),
+  stemWidth: num('Dicke des Stiels', 1, 5, 0.1, 1),
+  sway: num('S-Schwung', -0.8, 0.8, 0.01, 0),
+  sprig: bool('Schleierkraut daneben'),
+  trail: pick('Punktspur', { none: 'keine', top: 'über der Blüte', both: 'oben und am Stiel' }),
+  seed: { type: 'seed', label: 'Anordnung', def: 1 },
+};
+/** Prüft die Bausteine einer Lilie (auch aus dem Link). */
+export const cleanLily = (raw) => cleanAll(LILY_PARTS, raw);

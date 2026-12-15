@@ -2,9 +2,10 @@
 // Aufruf: npm run render -- [stil] [anzahl] [startSeed]
 //   z. B. npm run render -- mehndi 6 100
 // Stil "feder" rendert Einzelfedern in allen Looks: npm run render -- feder 4 1
+// Stil "lilie" rendert Lilien in allen Looks:        npm run render -- lilie 4 1
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { generate, describe, renderFeather, LOOKS } from '../src/engine/index.js';
+import { generate, describe, renderFeather, LOOKS, renderLily, LILY_LOOKS, lilySliders } from '../src/engine/index.js';
 
 // Optional 4. Argument: Optionen, kommagetrennt, z. B. weight,echo,organic  (oder "all", "-" = keine)
 // Optional 5. und 6. Argument: Länge in mm und Dichte, z. B. npm run render -- lace 4 1 all 550 22
@@ -23,6 +24,14 @@ function save(name, svg) {
 
 for (let i = 0; i < +count; i++) {
   const seed = +start + i;
+  if (style === 'lilie') {
+    for (const look of Object.keys(LILY_LOOKS)) {
+      const { svg, width, height } = renderLily({ seed, look, ...lilySliders(look, seed) });
+      save(`out/lilie-${look}-${seed}`, svg);
+      console.log(`out/lilie-${look}-${seed}`, `${width.toFixed(1)} × ${height.toFixed(1)} mm`);
+    }
+    continue;
+  }
   if (style === 'feder') {
     for (const look of Object.keys(LOOKS)) {
       const { svg, width, height } = renderFeather({ seed, look, curve: look === 'ornament' ? 0 : i % 2 ? -45 : 45 });

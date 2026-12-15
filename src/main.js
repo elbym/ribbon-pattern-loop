@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily } from './engine/index.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 import { createSkin } from './skin.js';
@@ -29,15 +29,21 @@ const optsObj = () => Object.fromEntries(OPTIONS.map((o) => [o.key, optOn(o.key)
 const state = { ...DEFAULTS, ...readHash(), shapes: loadShapes(), kit: cleanKit(readJson('b')) };
 if (!state.seed) state.seed = randomSeed();
 if (!STYLES[state.style]) state.style = DEFAULTS.style;
-// Band und Einzelfeder haben je eine eigene Nummer, damit Würfeln im einen Reiter den anderen nicht verändert
+// Band, Einzelfeder und Lilie haben je eine eigene Nummer, damit Würfeln im einen Reiter die anderen nicht verändert
 const feather = readFeather();
-let mode = new URLSearchParams(location.hash.slice(1)).get('t') === 'feder' ? 'feder' : 'band';
-const active = () => (mode === 'feder' ? feather : state);
-const histories = { band: [], feder: [] };
+const lily = readLily();
+const MODES = ['band', 'feder', 'lilie'];
+const toMode = (t) => (MODES.includes(t) ? t : 'band');
+let mode = toMode(new URLSearchParams(location.hash.slice(1)).get('t'));
+const active = () => ({ feder: feather, lilie: lily }[mode] || state);
+const histories = { band: [], feder: [], lilie: [] };
 /** Merkt den Stand für „Zurück“: Nummer und eigener Aufbau, beim Band auch der Stil. */
 const pushState = () => {
   const s = active();
-  const snap = mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye } : { seed: s.seed, style: s.style, kit: s.kit };
+  const snap =
+    mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye }
+    : mode === 'lilie' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, bloom: s.bloom, turn: s.turn, open: s.open }
+    : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
 };
@@ -60,7 +66,7 @@ const skin = createSkin({
   },
 });
 
-// --- Reiter Band / Einzelfeder ------------------------------------------------
+// --- Reiter Band / Einzelfeder / Lilie ----------------------------------------
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function showMode() {
   for (const t of tabs) {
@@ -70,8 +76,9 @@ function showMode() {
   }
   $('panelBand').hidden = mode !== 'band';
   $('panelFeather').hidden = mode !== 'feder';
+  $('panelLily').hidden = mode !== 'lilie';
   $('bandHint').hidden = mode !== 'band';
-  $('preview').classList.toggle('tall', mode === 'feder');
+  $('preview').classList.toggle('tall', mode !== 'band');
   $('preview').classList.remove('zoom');
   skin.show(mode === 'band');
 }
@@ -139,6 +146,7 @@ function syncInputs() {
   for (const k of ['symmetric', 'cone']) $(k).checked = state[k];
   for (const k of Object.keys(FEATHER_PARAMS)) $(fId(k)).value = feather[k];
   for (const k of ['dotwork', 'pearls']) $(fId(k)).checked = feather[k];
+  for (const k of Object.keys(LILY_PARAMS)) $(lId(k)).value = lily[k];
   if (openForm) editor.set(state.shapes[openForm] || defaultShape(openForm));
 }
 
@@ -302,12 +310,15 @@ $('symmetric').addEventListener('change', (e) => {
 /** Neues Muster aus einer Nummer: ersetzt auch einen eigenen Aufbau (mit „Zurück“ wieder da). */
 function newSeed(seed) {
   pushState();
-  // Einzelfeder: auch die Form-Regler (Schwung, Breite, Dichte, Auge) kommen aus der Nummer
-  Object.assign(active(), mode === 'feder' ? { seed, parts: null, ...featherSliders(feather.look, seed) } : { seed, kit: null });
+  // Einzelfeder und Lilie: auch die Form-Regler kommen aus der Nummer
+  Object.assign(active(),
+    mode === 'feder' ? { seed, parts: null, ...featherSliders(feather.look, seed) }
+    : mode === 'lilie' ? { seed, parts: null, ...lilySliders(lily.look, seed) }
+    : { seed, kit: null });
   update();
   resetKit();
 }
-const resetKit = () => (mode === 'feder' ? drawFeatherKit() : kit.reset());
+const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : kit.reset());
 
 $('seed').addEventListener('change', (e) => {
   const v = parseInt(e.target.value, 10);
@@ -395,22 +406,59 @@ function drawFeatherKit() {
   }, 'fp'));
 }
 
+// --- Lilie ------------------------------------------------------------------------
+// Regler: Element-ID = l + Schlüssel (lLength, lCurve, …)
+const lId = (k) => 'l' + k[0].toUpperCase() + k.slice(1);
+for (const [k, r] of Object.entries(LILY_PARAMS)) {
+  const el = $(lId(k));
+  el.min = r.min;
+  el.max = r.max;
+  el.value = lily[k];
+  el.addEventListener('input', () => {
+    lily[k] = Number(el.value);
+    scheduleUpdate();
+  });
+}
+for (const [key, label] of Object.entries(LILY_LOOKS)) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = label;
+  b.dataset.lily = key;
+  b.addEventListener('click', () => {
+    if (key === lily.look) return;
+    pushState();
+    Object.assign(lily, { look: key, parts: null });
+    update();
+    drawLilyKit();
+  });
+  $('lLooks').append(b);
+}
+const lilyParts = () => lily.parts || cleanLily(lilyLookVariant(lily.look, lily.seed));
+function drawLilyKit() {
+  for (const k of Object.keys(LILY_PARAMS)) $(lId(k)).value = lily[k];
+  refill($('lKit'), controls(LILY_PARTS, lilyParts(), (k, v, done) => {
+    step(() => (lily.parts = { ...lilyParts(), [k]: v }), done);
+  }, 'lp'));
+}
+
 // --- Favoriten ----------------------------------------------------------------
 createFavorites({
   capture: () => ({
     t: mode,
-    q: new URLSearchParams(mode === 'feder' ? featherParams() : bandParams()).toString(),
-    shapes: mode === 'feder' ? {} : structuredClone(state.shapes),
+    q: new URLSearchParams(mode === 'feder' ? featherParams() : mode === 'lilie' ? lilyParams() : bandParams()).toString(),
+    shapes: mode === 'band' ? structuredClone(state.shapes) : {},
     label: $('desc').textContent.slice(0, 200),
-    svg: mode === 'feder' ? current.svg : makeBand(state.length, state.repeats).svg, // gerade, auch bei Kegelform
+    svg: mode === 'band' ? makeBand(state.length, state.repeats).svg : current.svg, // gerade, auch bei Kegelform
   }),
-  /** Ersetzt nur Band ODER Feder. „Zurück“ stellt den ganzen vorherigen Stand wieder her. */
+  /** Ersetzt nur Band, Feder ODER Lilie. „Zurück“ stellt den ganzen vorherigen Stand wieder her. */
   open(fav) {
-    mode = fav.t === 'feder' ? 'feder' : 'band';
+    mode = toMode(fav.t);
     dragging = false;
     pushState();
     Object.assign(histories[mode].at(-1), structuredClone(active()));
     if (mode === 'feder') Object.assign(feather, readFeather(fav.q));
+    else if (mode === 'lilie') Object.assign(lily, readLily(fav.q));
     else {
       // Eigene Formen des Favoriten gelten, überschreiben aber nicht die im Browser gemerkten
       Object.assign(state, DEFAULTS, readHash(fav.q), { shapes: structuredClone(fav.shapes || {}), kit: cleanKit(readJson('b', fav.q)) });
@@ -424,7 +472,8 @@ createFavorites({
 });
 
 // --- Export ----------------------------------------------------------------
-const fileName = () => mode === 'feder' ? `pfauenfeder-${feather.seed}.svg` : `bandmuster-${state.style}-${state.seed}.svg`;
+const fileName = () =>
+  mode === 'feder' ? `pfauenfeder-${feather.seed}.svg` : mode === 'lilie' ? `lilie-${lily.look}-${lily.seed}.svg` : `bandmuster-${state.style}-${state.seed}.svg`;
 const exportSvg = () => '<?xml version="1.0" encoding="UTF-8"?>\n' + current.svg;
 
 // In einem Claude-Artifact laufen Downloads über die "downloads"-Fähigkeit,
@@ -484,6 +533,7 @@ $('preview').addEventListener('click', () => $('preview').classList.toggle('zoom
 // --- Rendern ---------------------------------------------------------------
 function update() {
   if (mode === 'feder') updateFeather();
+  else if (mode === 'lilie') updateLily();
   else updateBand();
   $('seed').value = active().seed;
   $('back').disabled = !histories[mode].length;
@@ -507,6 +557,19 @@ function updateFeather() {
   for (const k of Object.keys(FEATHER_PARAMS)) {
     $(fId(k) + 'Out').textContent = (k === 'stroke' ? feather[k].toFixed(2) : feather[k]) + (fUnit[k] || ' %');
   }
+}
+
+function updateLily() {
+  current = renderLily(lily);
+  showSvg();
+  $('desc').textContent = `Lilie · ${LILY_LOOKS[lily.look]}`;
+  document.querySelectorAll('.chip[data-lily]').forEach((c) => {
+    c.classList.toggle('on', c.dataset.lily === lily.look);
+    c.setAttribute('aria-pressed', c.dataset.lily === lily.look);
+  });
+  $('dims').textContent = `${current.width.toFixed(1)} × ${current.height.toFixed(1)} mm`;
+  const unit = { length: ' mm', stroke: ' mm' };
+  for (const k of Object.keys(LILY_PARAMS)) $(lId(k) + 'Out').textContent = (k === 'stroke' ? lily[k].toFixed(2) : lily[k]) + (unit[k] || ' %');
 }
 
 /** Gerades Band mit den aktuellen Einstellungen, Länge und Dichte wählbar. */
@@ -581,9 +644,15 @@ const featherParams = () => ({
   fo: (feather.dotwork ? 1 : 0) | (feather.pearls ? 2 : 0),
   ...(feather.parts ? { fb: packJson(feather.parts) } : {}),
 });
+/** Lilien-Werte mit Präfix li */
+const lilyParams = () => ({
+  ...Object.fromEntries(['seed', ...Object.keys(LILY_PARAMS)].map((k) => ['li' + k, lily[k]])),
+  lilook: lily.look,
+  ...(lily.parts ? { lib: packJson(lily.parts) } : {}),
+});
 function writeHash() {
   try {
-    const p = new URLSearchParams({ ...bandParams(), t: mode, ...featherParams() }); // t = aktiver Reiter
+    const p = new URLSearchParams({ ...bandParams(), t: mode, ...featherParams(), ...lilyParams() }); // t = aktiver Reiter
     window.history.replaceState(null, '', '#' + p.toString());
   } catch { /* in eingebetteten Ansichten evtl. nicht erlaubt */ }
 }
@@ -613,6 +682,21 @@ function readFeather(hash = location.hash.slice(1)) {
   const parts = readJson('fb', hash);
   return { ...o, parts: parts && cleanFeather(o.look, parts), dotwork: !!(bits & 1), pearls: !!(bits & 2) };
 }
+function readLily(hash = location.hash.slice(1)) {
+  const p = new URLSearchParams(hash);
+  const o = { seed: parseInt(p.get('liseed'), 10) };
+  if (!(o.seed > 0)) o.seed = randomSeed();
+  for (const [k, r] of Object.entries(LILY_PARAMS)) {
+    const v = p.has('li' + k) ? Number(p.get('li' + k)) : NaN;
+    o[k] = Number.isFinite(v) ? Math.max(r.min, Math.min(r.max, v)) : r.def;
+  }
+  const look = p.get('lilook');
+  o.look = look && Object.hasOwn(LILY_LOOKS, look) ? look : 'fein';
+  // Ohne Link: Regler passend zur gewürfelten Nummer
+  if (!p.has('liseed')) Object.assign(o, lilySliders(o.look, o.seed));
+  const parts = readJson('lib', hash);
+  return { ...o, parts: parts && cleanLily(parts) };
+}
 function readHash(hash = location.hash.slice(1)) {
   try {
     const p = new URLSearchParams(hash);
@@ -634,4 +718,5 @@ showMode();
 updateBand(); // der Baukasten braucht immer ein aktuelles Band
 kit.draw();
 drawFeatherKit();
+drawLilyKit();
 update();

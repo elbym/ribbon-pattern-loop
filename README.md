@@ -1,6 +1,6 @@
 # Bandmuster-Generator
 
-Erzeugt einzelne Pfauenfedern und geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik, Spitze, Strumpfband, Gemischt) als Tattoo-Vorlage und exportiert sie als
+Erzeugt einzelne Pfauenfedern, Lilien und geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik, Spitze, Strumpfband, Gemischt) als Tattoo-Vorlage und exportiert sie als
 Schwarz-Weiß-SVG mit echten Millimetermaßen.
 
 **Direkt im Browser ausprobieren:** https://elbym.github.io/ribbon-pattern-loop/
@@ -43,6 +43,11 @@ Fotos (zugeschnitten, [Pexels-Lizenz](https://www.pexels.com/license/)), alle au
 Im Reiter **Einzelfeder** entsteht eine einzelne, filigrane Pfauenfeder mit eigener Nummer in vier
 Looks: Fließend, Ornament, Locken, Klassisch. Regler: Länge, Schwung
 (Vorzeichen = Richtung), Breite der Fahne, Dichte der Äste, Größe des Auges und Linienstärke.
+
+Im Reiter **Lilie** entsteht eine Lilie mit Stiel, Knospen und Blättern in vier Looks: Feinlinie, Schattiert
+(Punktschattierung), Kontrast (schwarze Blätter) und Zweig (mehrere Blüten). „Neu würfeln“ würfelt Aufbau und Regler.
+Regler: Höhe, Schwung des Stiels, Größe der Blüte, Blickwinkel (seitlich bis von vorn), Öffnung und Linienstärke;
+unter **Bausteine der Lilie** lässt sich jedes Detail einzeln einstellen.
 
 **Kegelform** biegt das Band zum Bogen, z. B. für den Oberschenkel: Umfang oben (= Länge), Umfang unten und den Abstand
 der beiden Messstellen eingeben. **Drucken (A4, 1:1)** teilt die Schablone auf Seiten mit Passkreuzen auf.

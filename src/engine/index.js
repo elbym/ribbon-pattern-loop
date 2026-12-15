@@ -24,3 +24,4 @@ export function generate({ seed, style, complexity, symmetric, length, repeats, 
   return { design, ...render(design, { length, repeats, strokeWidth, opts, shapes }) };
 }
 export { limb } from './limb.js';
+export { renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS } from './lily.js';

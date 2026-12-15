@@ -157,8 +157,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .edrow .btn { flex: 1 1 140px; min-height: 44px; }
 .chip.form.on.mod::after { background: #fff; }
 
-/* Reiter Band / Einzelfeder */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+/* Reiter Band / Einzelfeder / Lilie */
+.tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid var(--line); }
 .tabs [role=tab] {
   position: relative; border: 0; background: none; padding: 10px 8px; min-height: 46px; font-weight: 600;
   color: var(--muted); cursor: pointer; touch-action: manipulation;
@@ -168,7 +168,7 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .tabpanel { display: grid; gap: 18px; }
 .tabpanel[hidden] { display: none; }
 
-/* Hochformat (Einzelfeder): an die Höhe der Vorschau anpassen, Zoom = volle Breite */
+/* Hochformat (Einzelfeder, Lilie): an die Höhe der Vorschau anpassen, Zoom = volle Breite */
 .paper.tall svg { width: auto; max-width: 100%; height: calc(42vh - 28px); margin: 0 auto; }
 .paper.tall.zoom svg { width: 100%; height: auto; }
 @media (min-width: 900px) {

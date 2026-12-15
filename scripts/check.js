@@ -1,6 +1,6 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
-import { generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
+import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
 import { stipple, hatchIn, pointInPoly } from '../src/engine/geom.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
@@ -110,5 +110,23 @@ for (const t of GARTER_PRESETS)
   assert.equal(bend(band, { lower: 50, dist: 10 }), null);
   assert.equal(printPages(band.svg).length, 3);
 }
+
+
+// Lilie: jede Nummer in jedem Look ergibt ein gültiges, rein schwarzes SVG; Punkte halten 0,3 mm Abstand
+for (const look of Object.keys(LILY_LOOKS))
+  for (let seed = 1; seed <= 12; seed++) {
+    const p = lilyLookVariant(look, seed);
+    for (const [k, v] of Object.entries(p))
+      if (typeof v === 'number') assert.ok(Math.abs(cleanLily(p)[k] - v) < 1e-3, `Lilie ${look} ${seed}: ${k} außerhalb der Regler`);
+    const { svg, width, height } = renderLily({ seed, look, ...lilySliders(look, seed) });
+    assert.ok(width > 10 && height > 20 && !/NaN|Infinity/.test(svg), `Lilie ${look} ${seed}: kaputt`);
+    assert.ok(!/#(?!000\b)[0-9a-f]{3,6}|white|#fff/i.test(body(svg)), `Lilie ${look} ${seed}: nicht nur Schwarz`);
+    const dots = [...svg.matchAll(/<circle cx="(.*?)" cy="(.*?)" r="(.*?)"/g)].map((m) => m.slice(1).map(Number));
+    for (let i = 0; i < dots.length; i++)
+      for (let j = 0; j < i; j++) {
+        const gap = Math.hypot(dots[i][0] - dots[j][0], dots[i][1] - dots[j][1]) - dots[i][2] - dots[j][2];
+        assert.ok(gap > 0.295, `Lilie ${look} ${seed}: Punkte zu eng (${gap.toFixed(2)} mm)`);
+      }
+  }
 
 console.log('Alles in Ordnung.');

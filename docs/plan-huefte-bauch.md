@@ -30,7 +30,6 @@ eigene Nummer, Looks + Regler. Leitkurve, Anfasser und Paar gibt es nur dort.
 | C: Band entlang einer Kurve | 8591, f6b5 (Punktbänder) | Look „Band“: vorhandene Bänder + Leitkurve | 2 |
 | D: Neo-Tribal | 844f, 949a (Brust) | Look „Tribal“: Dornen um eine Mittellinie | 3 |
 | E: Achse | 752e, 949a, e12a | Look „Achse“ + Kombination mit Paar | 4 |
-| F: Barockranke | 8acbc | Look „Ranke“ | 5 |
 
 **Reihenfolge:** Die Stränge kommen auf 9 von 15 Bildern vor und bringen alles mit, was die anderen Looks brauchen
 (Reiter, Leitkurve, Anfasser, Paar, Strich mit veränderlicher Breite). Deshalb kommen sie zuerst und der Look „Band“ erst
@@ -185,18 +184,6 @@ und `npm run check` keine Lücke < 0,3 mm findet.
 
 **Fertig, wenn:** 752e (Mitte + Hüftlinien), 949a (Brust + Bauch) und e12a (Wirbelsäule + Seiten) getroffen werden.
 
-## Stufe 5: Look „Ranke“ (Gruppe F, Barock)
-
-Die schwierigste Gruppe und nur ein Bild, deshalb zuletzt.
-
-- Leitkurve endet in einer Spirale (`curlPts()` aus `geom.js`, schon für `scroll` gebaut). Darauf sitzen **Akanthus-Lappen**:
-  Blätter mit 3–5 gebogenen Zipfeln, die sich in Wuchsrichtung überlappen. Verdeckte Linien wie bei der Lilie über `z` + Umriss
-  abschneiden (Code aus `lily.js` herauslösen, nicht kopieren).
-- Schattierung nur mit dünnen Linien parallel zur Blattmitte oder mit Dotwork, keine Graustufen.
-- Bausteine: Anzahl Lappen, Zipfel je Lappen, Größe der Spirale, Gegenspirale am anderen Ende, Schattierung.
-
-**Fertig, wenn:** 8acbc bei 200 mm Länge und 0,4 mm Linie lesbar bleibt.
-
 ## Nebenher: Vorschau auf der Haut
 
 Die Zylinder-Vorschau (`limb.js`) passt nicht: Bauch, Hüfte und Rücken sind eher flach.
@@ -223,7 +210,7 @@ Quelle ins README und in den „Über“-Dialog, wie bei den Pexels-Fotos. Zusch
 ## Hinweis: Wölbung des Körpers
 
 Bauch, Hüfte und Schlüsselbein sind in zwei Richtungen gewölbt, eine flache Schablone lässt sich dort nicht
-verzerrungsfrei anlegen. Bei langen Formen von vorn bis zur Seite (5761, 8acbc, 1c73) stimmen die Maße deshalb nur
+verzerrungsfrei anlegen. Bei langen Formen von vorn bis zur Seite (5761, 1c73) stimmen die Maße deshalb nur
 ungefähr; die Tätowiererin oder der Tätowierer passt beim Aufbringen an. Das Programm löst das nicht. Kurzer Hinweis in der
 App (beim Druck) und im README.
 
@@ -234,7 +221,8 @@ App (beim Druck) und im README.
 
 ## Nicht geplant
 
-- Graue Schattierung wie in 8acbc. Ersatz: Linien oder Dotwork.
+- Barockranke (8acbc): gestrichen, zu aufwendig für den Nutzen.
+- Graue Schattierung. Ersatz: Linien oder Dotwork.
 - Feine Muster unter 0,8 mm in breiten Flächen (1c73). Ersatz: gröbere Aussparungen.
 - Freihand-Zeichnen.
 

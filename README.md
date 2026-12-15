@@ -24,8 +24,8 @@ Unter dem Muster lässt sich das Band auf Oberschenkel, Oberarm, Unterarm, Wade 
 Fotos bleiben im Browser und werden nicht hochgeladen. Die Vorschau ist eine Näherung, die Passform zeigt der Papierausdruck.
 
 Fotos (zugeschnitten, [Pexels-Lizenz](https://www.pexels.com/license/)), alle aus einem Shooting von
-[ROCKETMANN TEAM](https://www.pexels.com/@rocketmann-prod/): [Oberarm](https://www.pexels.com/photo/woman-wearing-a-tank-top-sitting-on-floor-9486705/),
-[Unterarm und Oberschenkel](https://www.pexels.com/photo/woman-in-black-tank-top-and-shorts-sitting-on-the-floor-9486710/),
+[ROCKETMANN TEAM](https://www.pexels.com/@rocketmann-prod/): [Oberarm,
+Unterarm und Oberschenkel](https://www.pexels.com/photo/woman-in-black-tank-top-and-shorts-sitting-on-the-floor-9486710/),
 [Wade](https://www.pexels.com/photo/photo-of-people-s-feet-on-tiptoe-9486774/).
 
 ## Bedienung

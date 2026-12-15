@@ -1,6 +1,6 @@
 # Bandmuster-Generator
 
-Erzeugt einzelne Pfauenfedern, Lilien und geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik, Spitze, Strumpfband, Gemischt) als Tattoo-Vorlage und exportiert sie als
+Erzeugt einzelne Pfauenfedern, Lilien, Körperformen für Hüfte, Bauch und Schlüsselbein und geometrische Ornamentbänder (Mehndi, Keltisch, Art déco, Geometrisch, Antik, Spitze, Strumpfband, Gemischt) als Tattoo-Vorlage und exportiert sie als
 Schwarz-Weiß-SVG mit echten Millimetermaßen.
 
 **Direkt im Browser ausprobieren:** https://elbym.github.io/ribbon-pattern-loop/
@@ -12,6 +12,14 @@ npm install
 npm run dev      # öffnet http://localhost:5173 – mit --host auch vom Handy im selben WLAN erreichbar
 npm run build    # erzeugt dist/index.html (eine einzige Datei, läuft ohne Server)
 ```
+
+## Körper
+
+Der Reiter „Körper“ legt Stränge mit veränderlicher Breite auf eine Kurve, z. B. entlang Hüftknochen, Beckenlinie,
+Schlüsselbein oder Rippenbogen. Gezeichnet wird ein Paar, links und rechts gespiegelt („Nur eine Seite“ für Einzelstücke).
+Die Kurve kommt aus einer Vorlage und lässt sich in der Vorschau an den Punkten ziehen; zweimal auf die Kurve tippen teilt
+sie für eine S-Form. Looks: feine Linien, breite Stränge (mit Unterbrechung, Punkten, Haken), Fahne (Federstriche).
+Bauch und Hüfte sind gewölbt: Bei langen Formen stimmen die Maße der flachen Schablone nur ungefähr.
 
 ## Favoriten
 

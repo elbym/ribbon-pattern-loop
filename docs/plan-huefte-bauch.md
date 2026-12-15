@@ -49,6 +49,11 @@ danach.
 
 ## Stufe 1: Reiter „Körper“, Leitkurve, Paar, Look „Schwung“ (Gruppe A)
 
+**Stand:** umgesetzt (Branch `plan-koerper`). Abweichungen: „Schwung“ ist auf drei Looks (Startwerte) verteilt: „Feine
+Linien“, „Breite Stränge“, „Fahne“. Die Enden-Art gilt für alle Stränge gemeinsam, nicht je Strang. Stränge, die sich zu
+nahe kommen, ohne zu verschmelzen, entfallen statt gekürzt zu werden. Der Drucker teilt das Paar nur, wenn es breiter als
+eine Seite ist.
+
 ### 1.0 Reiter
 
 - Modus `koerper` in `MODES`, Hash-Präfix `k`: `kseed`, `klook`, `kb` (Bausteine, durch `cleanBody`), eigener Zurück-Verlauf

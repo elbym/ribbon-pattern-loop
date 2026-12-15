@@ -9,6 +9,7 @@
 import { createRng } from './rng.js';
 import { MOTIFS, SEPARATORS, separatorHeight, drawSeparator } from './motifs.js';
 import { n } from './svg.js';
+import { MAX_STRANDS } from './body.js';
 
 const bool = (label, def = false) => ({ type: 'bool', label, def });
 const pick = (label, options, def = Object.keys(options)[0]) => ({ type: 'pick', label, options, def });
@@ -349,3 +350,37 @@ export const LILY_PARTS = {
 };
 /** Prüft die Bausteine einer Lilie (auch aus dem Link). */
 export const cleanLily = (raw) => cleanAll(LILY_PARTS, raw);
+
+// Körperformen: Bausteine eines Looks. Je Strang vier Werte; die Oberfläche zeigt nur die ersten `count` Stränge.
+const ENDS = { spitz: 'spitz', schräg: 'schräg', gerade: 'gerade', rund: 'rund' };
+export const BODY_PARTS = {
+  count: num('Stränge', 1, MAX_STRANDS, 1, 1),
+  ...Object.fromEntries(
+    Array.from({ length: MAX_STRANDS }, (_, k) => k + 1).flatMap((i) => [
+      ['w' + i, num(`Strang ${i}: Breite in mm`, 0.3, 20, 0.05, 1)],
+      ['y' + i, num(`Strang ${i}: Versatz in mm`, -40, 40, 0.1, 0)],
+      ['a' + i, num(`Strang ${i}: Anfang`, 0, 0.9, 0.01, 0)],
+      ['b' + i, num(`Strang ${i}: Ende`, 0.1, 1, 0.01, 1)],
+    ])
+  ),
+  peak: num('Dickste Stelle', 0.05, 0.95, 0.01, 0.5),
+  taper: num('Verjüngung zu den Enden', 1, 4, 0.05, 2),
+  fan: num('Fächerung', -1, 1, 0.01, 0),
+  endA: pick('Anfang', ENDS),
+  endB: pick('Ende', ENDS),
+  slant: num('Schräge der Enden', 0.3, 2, 0.05, 1),
+  cutBlocks: num('Unterbrechung: Blöcke', 0, 8, 1, 0),
+  cutAt: num('Unterbrechung: Lage', 0.1, 0.9, 0.01, 0.5),
+  side: pick('Seite der Verzierungen', { plus: 'rechts der Kurve', minus: 'links der Kurve' }),
+  dots: pick('Punkte', { none: 'keine', ends: 'hinter den Spitzen', row: 'Reihe', rosette: 'Rosetten aus 4 Punkten' }),
+  dotD: num('Punktgröße in mm', 0.6, 2.5, 0.05, 0.8),
+  bars: num('Querstriche am Ende', 0, 6, 1, 0),
+  feathers: num('Federstriche', 0, 40, 1, 0),
+  featherLen: num('Länge der Federstriche in mm', 3, 15, 0.1, 8),
+  hooks: num('Haken', 0, 30, 1, 0),
+  hookLen: num('Länge der Haken in mm', 3, 15, 0.1, 6),
+};
+export const cleanBody = (raw) => cleanAll(BODY_PARTS, raw);
+/** Bausteine, die zur gewählten Anzahl Stränge passen (für die Oberfläche). */
+export const bodyPartsFor = (count) =>
+  Object.fromEntries(Object.entries(BODY_PARTS).filter(([k]) => !/^[wyab]\d$/.test(k) || +k.slice(1) <= count));

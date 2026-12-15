@@ -19,9 +19,10 @@ npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rs
                          # Argumente: [stil] [anzahl] [startSeed] [optionen] [länge] [dichte]; je Seed 3 Varianten
 npm run render -- feder 4 1      # Einzelfedern
 npm run render -- lilie 4 1      # Lilien (alle Looks)
+npm run render -- koerper 5 1    # Körperformen (alle Looks, Kurven-Vorlage wechselt je Nummer)
 ```
 
-`npm run check` prüft Baukasten = Würfel, Punktabstände, Netz und Kegelform. Sonst gibt es **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
+`npm run check` prüft Baukasten = Würfel, Punktabstände, Netz, Kegelform, Leitkurve und Abstände der Körperformen. Sonst gibt es **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
 (läuft auch ohne `npm install`): vor der Änderung rendern, `out/` wegkopieren, danach erneut rendern und mit
 `diff -r` vergleichen. Einmal ohne Optionen und einmal mit `all` prüfen. Das Skript nutzt ohne Angabe Länge 200, Dichte 8
 und nie eigene Formen; Form-Editor und die Oberfläche mit `npm run dev` prüfen.
@@ -44,6 +45,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   kit.js           Baukasten-Daten: PARTS (Regler je Motiv), cleanKit (Prüfung), Vorschaubilder
   plume.js         Einzelfeder in den Looks fließend, Ornament, Locken (`drawPlume`)
   lily.js          Lilie als Einzelmotiv (`renderLily`): 3D-Blüte, Knospen, Blätter, verdeckte Linien
+  spine.js         Leitkurve (1–2 Bézierstücke) mit Bogenlänge, Abbildung (s, y) → Kurve, Vorlagen `SPINE_PRESETS`
+  body.js          Körperformen (`renderBody`): Stränge entlang der Leitkurve, Verzierungen, Paar
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -56,6 +59,7 @@ src/skin.js        Vorschau auf der Haut (Canvas, Fotos, Anfasser)
 src/photos/        zugeschnittene Pexels-Fotos aus einem Shooting (Quellen im README und im „Über“-Dialog)
 src/favorites.js   Favoriten mit Vorschaubild (localStorage `bandmuster.favoriten`)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
+src/spine-edit.js  Anfasser der Leitkurve direkt in der Vorschau (Reiter „Körper“)
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
 
@@ -210,6 +214,26 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Neue Bausteine bekommen in `lilyVariant` einen festen Standardwert (ohne `rng`), der wie vorher zeichnet, und werden nur im
   jeweiligen Look gewürfelt; so bleiben alte Nummern und Links gleich. Beispiel: Look „Dotwork“ (`petalTip`, `ruffle`, `fold`,
   `shadeFrom`, `anther`, `droop`, `taper`, `leafS`, `slimBuds`, `trail: 'spray'`). Die Streupunkte haben einen eigenen Zufallsstrom.
+
+### Körperformen (`spine.js`, `body.js`, `src/spine-edit.js`, Reiter „Körper“)
+- Plan und weitere Stufen: `docs/plan-huefte-bauch.md`. Umgesetzt ist Stufe 1 (Look-Gruppe „Schwung“).
+- Leitkurve: Punkte in mm, x ab der Mittelachse (rechte Körperseite), y nach unten. 4 Punkte = ein Stück, 7 = zwei Stücke;
+  am Übergang hält `smoothSpine` C2, J, C3 auf einer Geraden. `cleanSpine` prüft Punkte aus dem Hash (Rahmen `FRAME`).
+- Gezeichnet wird gerade in (s, y) und mit `spine.map` auf die Kurve gelegt. Überschlag (1 − k·y ≤ 0) meldet `fold`; die
+  Anfasser werden dann rot und der letzte gültige Stand bleibt.
+- Alles ist gefüllte Fläche (`taperStroke` in geom.js für Verzierungen, `outline` in body.js für Stränge), kein `stroke`.
+- Abstände: Stränge mit zu enger Lücke laufen ineinander (Lücke geschlossen, auf der Innenseite von Biegungen mit Faktor
+  1/(1 − k·y)); Stränge, die sich sonst zu nahe kommen, entfallen. Verzierungen nur, wo das Punktraster (`dotGrid`, Ränder
+  alle 0,2 mm, +0,1 mm Aufschlag) 0,3 mm frei meldet. Stränge näher als 0,15 mm an der Achse werden an sie gezogen (laufen
+  mit dem Spiegelbild zusammen). `npm run check` misst alles nach.
+- Paar = eine Geometrie, links als `scale(-1,1)` wiederholt. `halves` enthält beide Seiten einzeln mit Mittelachse als
+  Passlinie; der Druck nimmt sie, wenn das Paar breiter als eine Seite ist.
+- Looks sind Startwerte (`bodyVariant`), Bausteine in `BODY_PARTS` (kit.js, je Strang `w/y/a/b` + Nummer), durch `cleanBody`.
+  `bodyPartsFor(count)` zeigt nur die Regler der vorhandenen Stränge.
+- Zustand `body` in main.js, Hash: `kseed`, `klook`, `ksp` (Punkte auf 0,5 mm), `kpr` (Vorlage), `kg` (Abstand zur Mitte),
+  `kh` (Hüftknochen), `k1` (nur eine Seite), `kb` (Bausteine). Achtung: `k` allein ist die Kegelform des Bandes.
+- Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
+  Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur).
 
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.

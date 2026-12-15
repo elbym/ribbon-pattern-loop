@@ -1,5 +1,6 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, bodyLookVariant, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
+import { createSpineEdit } from './spine-edit.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
 import { createSkin } from './skin.js';
@@ -32,17 +33,19 @@ if (!STYLES[state.style]) state.style = DEFAULTS.style;
 // Band, Einzelfeder und Lilie haben je eine eigene Nummer, damit Würfeln im einen Reiter die anderen nicht verändert
 const feather = readFeather();
 const lily = readLily();
-const MODES = ['band', 'feder', 'lilie'];
+const body = readBody();
+const MODES = ['band', 'feder', 'lilie', 'koerper'];
 const toMode = (t) => (MODES.includes(t) ? t : 'band');
 let mode = toMode(new URLSearchParams(location.hash.slice(1)).get('t'));
-const active = () => ({ feder: feather, lilie: lily }[mode] || state);
-const histories = { band: [], feder: [], lilie: [] };
+const active = () => ({ feder: feather, lilie: lily, koerper: body }[mode] || state);
+const histories = { band: [], feder: [], lilie: [], koerper: [] };
 /** Merkt den Stand für „Zurück“: Nummer und eigener Aufbau, beim Band auch der Stil. */
 const pushState = () => {
   const s = active();
   const snap =
     mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye }
     : mode === 'lilie' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, bloom: s.bloom, turn: s.turn, open: s.open }
+    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single }
     : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
@@ -77,7 +80,9 @@ function showMode() {
   $('panelBand').hidden = mode !== 'band';
   $('panelFeather').hidden = mode !== 'feder';
   $('panelLily').hidden = mode !== 'lilie';
+  $('panelBody').hidden = mode !== 'koerper';
   $('bandHint').hidden = mode !== 'band';
+  $('bodyHint').hidden = mode !== 'koerper';
   $('preview').classList.toggle('tall', mode !== 'band');
   $('preview').classList.remove('zoom');
   skin.show(mode === 'band');
@@ -147,6 +152,8 @@ function syncInputs() {
   for (const k of Object.keys(FEATHER_PARAMS)) $(fId(k)).value = feather[k];
   for (const k of ['dotwork', 'pearls']) $(fId(k)).checked = feather[k];
   for (const k of Object.keys(LILY_PARAMS)) $(lId(k)).value = lily[k];
+  for (const k of ['gap', 'hip']) $(kId(k)).value = body[k];
+  $('kSingle').checked = body.single;
   if (openForm) editor.set(state.shapes[openForm] || defaultShape(openForm));
 }
 
@@ -314,11 +321,12 @@ function newSeed(seed) {
   Object.assign(active(),
     mode === 'feder' ? { seed, parts: null, ...featherSliders(feather.look, seed) }
     : mode === 'lilie' ? { seed, parts: null, ...lilySliders(lily.look, seed) }
+    : mode === 'koerper' ? { seed, parts: null }
     : { seed, kit: null });
   update();
   resetKit();
 }
-const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : kit.reset());
+const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : mode === 'koerper' ? drawBodyKit() : kit.reset());
 
 $('seed').addEventListener('change', (e) => {
   const v = parseInt(e.target.value, 10);
@@ -442,16 +450,92 @@ function drawLilyKit() {
   }, 'lp'));
 }
 
+// --- Körper -----------------------------------------------------------------------
+// Leitkurve mit Anfassern in der Vorschau; gezeichnet wird immer ein Paar (außer „Nur eine Seite“).
+const kId = (k) => 'k' + k[0].toUpperCase() + k.slice(1);
+const spineLength = (pts) => makeSpine(pts).length;
+const bodyFolds = (o) => renderBody(o).fold;
+const spineEdit = createSpineEdit($('preview'), {
+  get: () => ({ pts: body.spine, gap: body.gap }),
+  valid: (pts) => !bodyFolds({ ...body, parts: bodyParts(), spine: pts }),
+  change: (pts, done) => step(() => Object.assign(body, { spine: pts, preset: null }), done),
+});
+for (const [key, label] of Object.entries(BODY_LOOKS)) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = label;
+  b.dataset.body = key;
+  b.addEventListener('click', () => {
+    if (key === body.look) return;
+    pushState();
+    Object.assign(body, { look: key, parts: null });
+    update();
+    drawBodyKit();
+  });
+  $('kLooks').append(b);
+}
+for (const [key, pr] of Object.entries(SPINE_PRESETS)) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = pr.label;
+  b.dataset.spine = key;
+  b.addEventListener('click', () => {
+    pushState();
+    Object.assign(body, { spine: structuredClone(pr.pts), preset: key, gap: presetGap(key, body.hip) });
+    syncInputs();
+    update();
+  });
+  $('kPresets').append(b);
+}
+// Länge: skaliert die Kurve um ihren Anfang. Ein Zug = ein Schritt für „Zurück“ (Ausgangsform in lenBase).
+let lenBase = null;
+for (const [ev, done] of [['input', false], ['change', true]])
+  $('kLength').addEventListener(ev, (e) => {
+    if (!dragging || !lenBase) lenBase = body.spine;
+    const pts = scaleSpine(lenBase, Number(e.target.value));
+    if (!bodyFolds({ ...body, parts: bodyParts(), spine: pts })) step(() => (body.spine = pts), done);
+    if (done) lenBase = null;
+  });
+for (const k of ['gap', 'hip']) {
+  const el = $(kId(k));
+  el.min = BODY_PARAMS[k].min;
+  el.max = BODY_PARAMS[k].max;
+  el.value = body[k];
+  for (const [ev, done] of [['input', false], ['change', true]])
+    el.addEventListener(ev, () =>
+      step(() => {
+        body[k] = Number(el.value);
+        // Hüftknochen verschieben eine unveränderte Hüft-Vorlage mit
+        if (k === 'hip' && body.preset && SPINE_PRESETS[body.preset].hip) $('kGap').value = body.gap = presetGap(body.preset, body.hip);
+      }, done));
+}
+$('kSingle').checked = body.single;
+$('kSingle').addEventListener('change', (e) => {
+  pushState();
+  body.single = e.target.checked;
+  update();
+});
+const bodyParts = () => body.parts || cleanBody(bodyLookVariant(body.look, body.seed));
+function drawBodyKit() {
+  const parts = bodyParts();
+  refill($('kKit'), controls(bodyPartsFor(parts.count), parts, (k, v, done) => {
+    step(() => (body.parts = { ...bodyParts(), [k]: v }), done);
+    if (k === 'count' && done) drawBodyKit();
+  }, 'kp'));
+}
+
 // --- Favoriten ----------------------------------------------------------------
 createFavorites({
   capture: () => ({
     t: mode,
-    q: new URLSearchParams(mode === 'feder' ? featherParams() : mode === 'lilie' ? lilyParams() : bandParams()).toString(),
+    q: new URLSearchParams(mode === 'feder' ? featherParams() : mode === 'lilie' ? lilyParams() : mode === 'koerper' ? bodyParams() : bandParams()).toString(),
     shapes: mode === 'band' ? structuredClone(state.shapes) : {},
     label: $('desc').textContent.slice(0, 200),
     svg: mode === 'band' ? makeBand(state.length, state.repeats).svg : current.svg, // gerade, auch bei Kegelform
   }),
-  /** Ersetzt nur Band, Feder ODER Lilie. „Zurück“ stellt den ganzen vorherigen Stand wieder her. */
+  /** Ersetzt nur Band, Feder, Lilie ODER Körperform. „Zurück“ stellt den ganzen vorherigen Stand wieder her. */
   open(fav) {
     mode = toMode(fav.t);
     dragging = false;
@@ -459,6 +543,7 @@ createFavorites({
     Object.assign(histories[mode].at(-1), structuredClone(active()));
     if (mode === 'feder') Object.assign(feather, readFeather(fav.q));
     else if (mode === 'lilie') Object.assign(lily, readLily(fav.q));
+    else if (mode === 'koerper') Object.assign(body, readBody(fav.q));
     else {
       // Eigene Formen des Favoriten gelten, überschreiben aber nicht die im Browser gemerkten
       Object.assign(state, DEFAULTS, readHash(fav.q), { shapes: structuredClone(fav.shapes || {}), kit: cleanKit(readJson('b', fav.q)) });
@@ -473,7 +558,8 @@ createFavorites({
 
 // --- Export ----------------------------------------------------------------
 const fileName = () =>
-  mode === 'feder' ? `pfauenfeder-${feather.seed}.svg` : mode === 'lilie' ? `lilie-${lily.look}-${lily.seed}.svg` : `bandmuster-${state.style}-${state.seed}.svg`;
+  mode === 'feder' ? `pfauenfeder-${feather.seed}.svg` : mode === 'lilie' ? `lilie-${lily.look}-${lily.seed}.svg`
+  : mode === 'koerper' ? `koerper-${body.look}-${body.seed}.svg` : `bandmuster-${state.style}-${state.seed}.svg`;
 const exportSvg = () => '<?xml version="1.0" encoding="UTF-8"?>\n' + current.svg;
 
 // In einem Claude-Artifact laufen Downloads über die "downloads"-Fähigkeit,
@@ -521,20 +607,27 @@ $('copy').addEventListener('click', async () => {
 // Drucken: A4-Seiten im Maßstab 1:1. In eingebetteten Ansichten (Claude-Artifact) ist der Druckdialog gesperrt.
 $('print').hidden = window.self !== window.top;
 $('print').addEventListener('click', () => {
-  $('pages').innerHTML = printPages(current.svg).join('');
+  // Paar, das nicht auf ein Blatt passt: jede Seite für sich, mit der Mittelachse als Passlinie
+  const pages = current.halves && current.width > PAGE.w ? current.halves.flatMap((h) => printPages(h)) : printPages(current.svg);
+  $('pages').innerHTML = pages.join('');
   window.print();
 });
 
 $('aboutOpen').addEventListener('click', () => $('about').showModal());
 
 // Vorschau antippen = vergrößern (auf dem Handy seitlich scrollen)
-$('preview').addEventListener('click', () => $('preview').classList.toggle('zoom'));
+$('preview').addEventListener('click', () => {
+  $('preview').classList.toggle('zoom');
+  if (mode === 'koerper') spineEdit.draw();
+});
 
 // --- Rendern ---------------------------------------------------------------
 function update() {
   if (mode === 'feder') updateFeather();
   else if (mode === 'lilie') updateLily();
+  else if (mode === 'koerper') updateBody();
   else updateBand();
+  spineEdit.show(mode === 'koerper');
   $('seed').value = active().seed;
   $('back').disabled = !histories[mode].length;
   writeHash();
@@ -570,6 +663,28 @@ function updateLily() {
   $('dims').textContent = `${current.width.toFixed(1)} × ${current.height.toFixed(1)} mm`;
   const unit = { length: ' mm', stroke: ' mm' };
   for (const k of Object.keys(LILY_PARAMS)) $(lId(k) + 'Out').textContent = (k === 'stroke' ? lily[k].toFixed(2) : lily[k]) + (unit[k] || ' %');
+}
+
+function updateBody() {
+  current = renderBody({ ...body, parts: bodyParts() });
+  showSvg();
+  const where = body.preset ? SPINE_PRESETS[body.preset].label : 'eigene Kurve';
+  $('desc').textContent = `Körper · ${BODY_LOOKS[body.look]} · ${where} · ${body.single ? 'eine Seite' : 'Paar'}`;
+  $('dims').textContent = `${current.width.toFixed(0)} × ${current.height.toFixed(0)} mm`;
+  for (const c of document.querySelectorAll('.chip[data-body]')) {
+    c.classList.toggle('on', c.dataset.body === body.look);
+    c.setAttribute('aria-pressed', c.dataset.body === body.look);
+  }
+  for (const c of document.querySelectorAll('.chip[data-spine]')) c.classList.toggle('on', c.dataset.spine === body.preset);
+  const len = Math.round(spineLength(body.spine));
+  if (!dragging) $('kLength').value = len;
+  $('kLengthOut').textContent = `${len} mm`;
+  $('kGapOut').textContent = `${body.gap} mm`;
+  $('kHipOut').textContent = `${body.hip} mm`;
+  $('kHip').disabled = !(body.preset && SPINE_PRESETS[body.preset].hip);
+  $('kHint').textContent = current.fold
+    ? 'Die Form ist für diese Kurve zu breit und überschlägt sich. Kurve flacher ziehen oder Stränge schmaler machen.'
+    : 'Punkte in der Vorschau ziehen. Zweimal auf die Kurve tippen teilt sie (S-Form), zweimal auf den Mittelpunkt fügt sie wieder zusammen.';
 }
 
 /** Gerades Band mit den aktuellen Einstellungen, Länge und Dichte wählbar. */
@@ -650,9 +765,16 @@ const lilyParams = () => ({
   lilook: lily.look,
   ...(lily.parts ? { lib: packJson(lily.parts) } : {}),
 });
+/** Körper-Werte mit Präfix k (k allein = Kegelform des Bandes) */
+const bodyParams = () => ({
+  kseed: body.seed, klook: body.look, ksp: roundSpine(body.spine).flat().join(','), kg: body.gap, kh: body.hip,
+  ...(body.preset ? { kpr: body.preset } : {}),
+  ...(body.single ? { k1: 1 } : {}),
+  ...(body.parts ? { kb: packJson(body.parts) } : {}),
+});
 function writeHash() {
   try {
-    const p = new URLSearchParams({ ...bandParams(), t: mode, ...featherParams(), ...lilyParams() }); // t = aktiver Reiter
+    const p = new URLSearchParams({ ...bandParams(), t: mode, ...featherParams(), ...lilyParams(), ...bodyParams() }); // t = aktiver Reiter
     window.history.replaceState(null, '', '#' + p.toString());
   } catch { /* in eingebetteten Ansichten evtl. nicht erlaubt */ }
 }
@@ -697,6 +819,27 @@ function readLily(hash = location.hash.slice(1)) {
   const parts = readJson('lib', hash);
   return { ...o, parts: parts && cleanLily(parts) };
 }
+function readBody(hash = location.hash.slice(1)) {
+  const p = new URLSearchParams(hash);
+  const o = { seed: parseInt(p.get('kseed'), 10) };
+  if (!(o.seed > 0)) o.seed = randomSeed();
+  const look = p.get('klook');
+  o.look = look && Object.hasOwn(BODY_LOOKS, look) ? look : 'fein';
+  const pr = p.get('kpr');
+  o.preset = pr && Object.hasOwn(SPINE_PRESETS, pr) ? pr : null;
+  const nums = (p.get('ksp') || '').split(',').map(Number);
+  const pairs = nums.length % 2 ? null : Array.from({ length: nums.length / 2 }, (_, i) => [nums[2 * i], nums[2 * i + 1]]);
+  o.spine = cleanSpine(pairs);
+  if (!o.spine) [o.spine, o.preset] = [structuredClone(SPINE_PRESETS[o.preset || 'huefte'].pts), o.preset || 'huefte'];
+  for (const [k, key] of [['hip', 'kh'], ['gap', 'kg']]) {
+    const r = BODY_PARAMS[k];
+    const v = p.has(key) ? Number(p.get(key)) : NaN;
+    o[k] = Number.isFinite(v) ? Math.round(Math.max(r.min, Math.min(r.max, v))) : k === 'gap' && o.preset ? presetGap(o.preset, o.hip) : r.def;
+  }
+  o.single = p.get('k1') === '1';
+  const parts = readJson('kb', hash);
+  return { ...o, parts: parts && cleanBody(parts) };
+}
 function readHash(hash = location.hash.slice(1)) {
   try {
     const p = new URLSearchParams(hash);
@@ -719,4 +862,5 @@ updateBand(); // der Baukasten braucht immer ein aktuelles Band
 kit.draw();
 drawFeatherKit();
 drawLilyKit();
+drawBodyKit();
 update();

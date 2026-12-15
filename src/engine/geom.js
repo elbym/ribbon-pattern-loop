@@ -231,3 +231,42 @@ export function stipple(region, { seed, r, clear }) {
   }
   return out;
 }
+
+/**
+ * Strich mit veränderlicher Breite als EINE gefüllte Fläche (für Körperformen, wo `stroke` nicht reicht).
+ * pts: Mittellinie; width(t): Breite in mm bei t = 0 … 1 (Bogenlänge); ends: [Anfang, Ende] je
+ *   'spitz' (width läuft dort selbst auf 0), 'gerade', 'schräg' (eine Kante endet slant · Breite früher), 'rund'.
+ * Gibt die Umrisspunkte zurück (geschlossen, ohne doppelten Endpunkt).
+ */
+export function taperStroke(pts, width, ends = ['spitz', 'spitz'], slant = 1) {
+  const S = [0];
+  for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = S[S.length - 1] || 1;
+  const W = S.map((s) => Math.max(0, width(s / L)) / 2);
+  const N = pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  });
+  const left = pts.map((p, i) => [p[0] - N[i][0] * W[i], p[1] - N[i][1] * W[i]]);
+  const right = pts.map((p, i) => [p[0] + N[i][0] * W[i], p[1] + N[i][1] * W[i]]);
+  // Halbkreis um den Endpunkt: dir = 1 am Ende (links → vorn → rechts), -1 am Anfang (rechts → hinten → links)
+  const round = (i, dir) => {
+    const [nx, ny] = N[i];
+    const [tx, ty] = [ny, -nx];
+    const out = [];
+    for (let k = 1; k < 12; k++) {
+      const a = (Math.PI * k) / 12;
+      const c = -Math.cos(a) * dir;
+      const sn = Math.sin(a) * dir;
+      out.push([pts[i][0] + W[i] * (nx * c + tx * sn), pts[i][1] + W[i] * (ny * c + ty * sn)]);
+    }
+    return out;
+  };
+  const last = pts.length - 1;
+  // Schräg: am Ende endet die rechte Kante früher, am Anfang die linke
+  const r = ends[1] === 'schräg' ? right.filter((_, i) => S[i] <= L - slant * 2 * W[last]) : right;
+  const l = ends[0] === 'schräg' ? left.filter((_, i) => S[i] >= slant * 2 * W[0]) : left;
+  return [...l, ...(ends[1] === 'rund' ? round(last, 1) : []), ...r.reverse(), ...(ends[0] === 'rund' ? round(0, -1) : [])];
+}

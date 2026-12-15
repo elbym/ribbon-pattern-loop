@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
 import { stipple, hatchIn, pointInPoly } from '../src/engine/geom.js';
+import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
 const body = (svg) => svg.replace(/<desc>.*?<\/desc>/s, '');
@@ -128,5 +129,87 @@ for (const look of Object.keys(LILY_LOOKS))
         assert.ok(gap > 0.295, `Lilie ${look} ${seed}: Punkte zu eng (${gap.toFixed(2)} mm)`);
       }
   }
+
+// Leitkurve: Enden liegen auf P0 und P-Ende, Länge stimmt, Übergang zweier Stücke ist glatt
+{
+  const near = (p, q, tol = 1e-6) => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < tol, `Leitkurve: ${p} statt ${q}`);
+  for (const pr of Object.values(SPINE_PRESETS)) {
+    const pts = smoothSpine(pr.pts);
+    const sp = makeSpine(pts);
+    near(sp.at(0).p, pts[0]);
+    near(sp.at(sp.length).p, pts[pts.length - 1]);
+    near(sp.map([sp.length / 3, 0]), sp.at(sp.length / 3).p);
+    // in Stücke geteilt: gleiche Form, gleiche Länge
+    if (pts.length === 4) assert.ok(Math.abs(makeSpine(splitSpine(pts, 0.4)).length - sp.length) < 0.05, 'Leitkurve: Teilen ändert die Länge');
+  }
+  const s = smoothSpine([[0, 0], [10, 0], [20, 5], [30, 10], [30, 30], [40, 40], [50, 40]], 2);
+  const [a, j, b] = [s[2], s[3], s[4]];
+  assert.ok(Math.abs((j[0] - a[0]) * (b[1] - j[1]) - (j[1] - a[1]) * (b[0] - j[0])) < 1e-9, 'Leitkurve: Übergang nicht glatt');
+  assert.equal(cleanSpine([[0, 0]]), null);
+  assert.equal(cleanSpine([[0, 0], [1, 1], [2, 2], [3, 'x']]), null);
+  assert.deepEqual(cleanSpine([[-50, 0], [1, 1], [2, 2], [999, 3]])[3], [400, 3]);
+}
+
+// Körperformen: rein schwarz, kein Überschlag, Bausteine in den Reglergrenzen, und 0,3 mm Haut zwischen allem, was
+// sich nicht berührt. Stränge dürfen ineinanderlaufen, Verzierungen nie. Linke Seite = gespiegelte rechte.
+{
+  const dense = (poly, step = 0.1) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [a, b] = [poly[i], poly[(i + 1) % poly.length]];
+      const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+    }
+    return out;
+  };
+  const box = (pts) => pts.reduce(([x0, x1, y0, y1], [x, y]) => [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)], [Infinity, -Infinity, Infinity, -Infinity]);
+  for (const look of Object.keys(BODY_LOOKS))
+    for (const [key, pr] of Object.entries(SPINE_PRESETS))
+      for (let seed = 1; seed <= 6; seed++) {
+        const v = bodyLookVariant(look, seed);
+        for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
+        const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 });
+        const tag = `Körper ${look}/${key}/${seed}`;
+        assert.ok(!r.fold && !/NaN|Infinity/.test(r.svg), `${tag}: kaputt`);
+        assert.ok(!/#(?!000\b)[0-9a-f]{3,6}|white|#fff/i.test(body(r.svg)), `${tag}: nicht nur Schwarz`);
+        const shapes = [
+          ...r.shapes.map((q, i) => ({ pts: dense(q), poly: q, strand: i < r.strands })),
+          ...r.dots.map(([x, y, rr]) => ({ pts: dense(Array.from({ length: 24 }, (_, k) => [x + rr * Math.cos((k * Math.PI) / 12), y + rr * Math.sin((k * Math.PI) / 12)])), poly: null, strand: false })),
+        ];
+        // Spiegelbild: Lücke zur Mittelachse 0 (berührt sich) oder mindestens 0,3 mm
+        for (const sh of shapes) {
+          const m = box(sh.pts)[0];
+          assert.ok(m <= 0.02 || 2 * m >= 0.295, `${tag}: Lücke zur Gegenseite ${(2 * m).toFixed(2)} mm`);
+        }
+        // Nahe Paare über ein Raster finden (Zelle 0,35 mm), dann genau messen
+        const cells = new Map();
+        const cell = (x, y) => `${Math.floor(x / 0.35)},${Math.floor(y / 0.35)}`;
+        shapes.forEach((sh, id) => sh.pts.forEach(([x, y]) => {
+          const k = cell(x, y);
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push([x, y, id]);
+        }));
+        const min = new Map();
+        shapes.forEach((sh, id) => sh.pts.forEach(([x, y]) => {
+          const [cx, cy] = [Math.floor(x / 0.35), Math.floor(y / 0.35)];
+          for (let i = -1; i <= 1; i++)
+            for (let j = -1; j <= 1; j++)
+              for (const [u, w, o] of cells.get(`${cx + i},${cy + j}`) || []) {
+                if (o <= id) continue;
+                const d = Math.hypot(x - u, y - w);
+                const pk = `${o},${id}`;
+                if (d < (min.get(pk) ?? Infinity)) min.set(pk, d);
+              }
+        }));
+        for (const [pk, d] of min) {
+          const [A, B] = pk.split(',').map((i) => shapes[+i]);
+          const touch = d < 0.05 || (A.poly && B.pts.some(([x, y]) => pointInPoly(x, y, A.poly))) || (B.poly && A.pts.some(([x, y]) => pointInPoly(x, y, B.poly)));
+          if (touch && A.strand && B.strand) continue;
+          assert.ok(!touch && d >= 0.295, `${tag}: nur ${d.toFixed(2)} mm zwischen Form ${pk}`);
+        }
+        // Inhalt jeder Form liegt in keiner anderen (ganz eingeschlossene Formen hätten keinen nahen Rand)
+        for (const [i, A] of shapes.entries()) if (!A.strand) for (const B of shapes) if (B.poly && B !== A) assert.ok(!pointInPoly(...A.pts[0], B.poly), `${tag}: Form ${i} liegt in einer anderen`);
+      }
+}
 
 console.log('Alles in Ordnung.');

@@ -39,6 +39,7 @@
         <button type="button" role="tab" id="tabBand" data-mode="band" aria-selected="true">Band</button>
         <button type="button" role="tab" id="tabFeather" data-mode="feder" aria-selected="false" tabindex="-1">Einzelfeder</button>
         <button type="button" role="tab" id="tabLily" data-mode="lilie" aria-selected="false" tabindex="-1">Lilie</button>
+        <button type="button" role="tab" id="tabBody" data-mode="koerper" aria-selected="false" tabindex="-1">Körper</button>
       </div>
 
       <div class="seedrow">
@@ -212,12 +213,41 @@
         </section>
       </div>
 
+      <div class="tabpanel" role="tabpanel" id="panelBody" aria-labelledby="tabBody" hidden>
+        <div class="field">
+          <span class="label">Look</span>
+          <div class="chips" id="kLooks"></div>
+        </div>
+        <div class="field">
+          <span class="label">Kurve</span>
+          <div class="chips" id="kPresets"></div>
+          <p class="opthint" id="kHint" role="status"></p>
+        </div>
+        <label class="field">
+          <span class="label">Länge der Kurve <output id="kLengthOut"></output></span>
+          <input type="range" id="kLength" min="40" max="400" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Abstand zur Mitte <output id="kGapOut"></output></span>
+          <input type="range" id="kGap" step="1" />
+        </label>
+        <label class="field">
+          <span class="label">Abstand der Hüftknochen (am Körper gemessen) <output id="kHipOut"></output></span>
+          <input type="range" id="kHip" step="5" />
+        </label>
+        <label class="toggle"><input type="checkbox" id="kSingle" /><span>Nur eine Seite</span></label>
+        <section class="field kit" aria-labelledby="kKitTitle">
+          <h2 class="label" id="kKitTitle">Bausteine</h2>
+          <div id="kKit" class="rowedit"></div>
+        </section>
+      </div>
+
       <div class="export">
         <button class="btn primary" id="download">SVG herunterladen</button>
         <button class="btn ghost" id="copy">SVG kopieren</button>
         <button class="btn ghost wide" id="print">Drucken (A4, 1:1)</button>
       </div>
-      <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. <span id="bandHint">Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</span></p>
+      <p class="hint">Der Export hat echte Maße in mm. Zum Drucken der Schablone bei 100 % drucken, nicht „an Seite anpassen“. <span id="bodyHint" hidden>Bauch und Hüfte sind gewölbt: Die Schablone beim Aufbringen anpassen, die Maße stimmen bei langen Formen nur ungefähr.</span> <span id="bandHint">Die Länge entspricht z. B. dem Armumfang, dann schließt das Muster nahtlos.</span></p>
     </section>
   </div>
   <dialog id="about" aria-labelledby="aboutTitle">

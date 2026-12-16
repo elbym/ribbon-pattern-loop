@@ -38,6 +38,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
   const overlays = [];
   let y = 0; //       Oberkante der nächsten Zeile
   let bottom = 0; //  tiefste Unterkante bisher (bei Überlappung tiefer als y)
+  const lines = []; // Mittellinie der äußeren Striche jeder Trennlinie [oben, unten] (für Spitzen im Look „Band“ der Körperformen)
   let minY = 0;
   let maxY = 0;
   let motifIdx = 0;
@@ -77,6 +78,8 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       // Äußere Linien können am Mittelstück unterbrochen sein, sonst laufen sie quer hindurch
       const spans = row.open && medallion ? [[0, medallion.cx - medallion.R], [medallion.cx + medallion.R, L]] : [[0, L]];
       for (const [a, b] of spans) parts.push(`<g transform="translate(${n(a)} ${n(y)})">${drawSeparator(row.kind, b - a, h, sw, { w, x0: a, hole: row.hole })}</g>`);
+      if (row.kind === 'single') lines.push([y + h / 2, y + h / 2]);
+      else if (row.kind !== 'gap') lines.push([y + sw / 2, y + h - sw / 2]);
       y += h;
       bottom = Math.max(bottom, y);
       return;
@@ -221,5 +224,5 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     overlays.join('') +
     `</g></svg>`;
 
-  return { svg, width: L, height: vbH };
+  return { svg, width: L, height: vbH, lines };
 }

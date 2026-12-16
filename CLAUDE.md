@@ -242,6 +242,11 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   Muster kommt aus dem Reiter Band (`bandSnapshot` in main.js, beim ersten Wählen des Looks oder per Knopf `kTake`), im Hash
   als `kband` (JSON, immer durch `cleanBand` in kit.js, darin `cleanKit`). Ohne übernommenes Muster gilt `BAND_DEFAULT`.
   Enden `bandEnds` (spitz / tropfen / gerade), Länge `bandTip` × Bandhöhe; `bodyPartsFor(count, look)` zeigt nur diese.
+  Spitze: äußere Linien ab dem Rand der Zeichnung, dazwischen laufen die Trennlinien hinein (`render()` liefert ihre Lage
+  als `lines`); innere enden, bevor sie der Nachbarlinie näher als Linie + 0,3 mm kommen.
+- Mittelachse (Paar): Ragt die rechte Hälfte über x = 0, wird der Ausschnitt `band` durch das an der Achse beschnittene
+  Polygon ersetzt (`clipRight`), ebenso die Enden. Ein Ende näher als `AXIS_SNAP` (2 mm) an der Achse bekommt keine Spitze,
+  sondern wird um ganze Kacheln verlängert (`lastExt`), bis beide Kanten die Achse erreichen → Gehrung mit dem Spiegelbild.
 - Beim Ziehen (`quick: true`) wird das zuletzt gerenderte gerade Band nur gestreckt und neu gebogen; beim Loslassen
   rendert `update()` es für die neue Länge neu, damit die Kacheln aufgehen.
 - Nur über den Baukasten, nicht gewürfelt (sonst ändern sich alte Seeds): Trennlinie `inlay` „Balken mit Aussparungen“

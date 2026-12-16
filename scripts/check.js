@@ -249,11 +249,17 @@ for (const look of Object.keys(LILY_LOOKS))
   for (const [key, pr] of Object.entries(SPINE_PRESETS)) {
     const kit = kitFrom(compose({ seed: 4, style: 'geometric', complexity: 0.5, symmetric: true }));
     kit.rows.splice(1, 0, { type: 'sep', kind: 'inlay', size: 1, open: false, hole: 'kreuz' });
+    for (const gap of [0, 25])
     for (const ends of ['spitz', 'tropfen', 'gerade']) {
-      const r = renderBody({ seed: 1, look: 'band', parts: { ...bodyLookVariant('band', 1), bandEnds: ends }, spine: pr.pts, gap: 25,
+      const r = renderBody({ seed: 1, look: 'band', parts: { ...bodyLookVariant('band', 1), bandEnds: ends }, spine: pr.pts, gap,
         band: { seed: 4, style: 'geometric', complexity: 50, symmetric: true, strokeWidth: 0.5, opts: { weight: true }, kit, tile: 18 } });
       assert.ok(!r.fold && !/NaN|Infinity/.test(r.svg) && r.svg.includes('evenodd'), `Band ${key}/${ends}: kaputt`);
       assert.ok(!/#(?!000\b)[0-9a-f]{3,6}|white|#fff/i.test(body(r.svg)), `Band ${key}/${ends}: nicht nur Schwarz`);
+      // Paar: die rechte Hälfte (Ausschnitt und Enden) bleibt rechts der Mittelachse
+      const right = r.svg.split('<g transform="scale(-1,1)">')[0];
+      const clipXs = [...right.match(/<clipPath id="band"><path d="([^"]*)"/)[1].matchAll(/[MLC ](-?[\d.]+) -?[\d.]+/g)].map((m) => +m[1]);
+      const endXs = [...(right.match(/<g fill="#000">.*?<\/g>/s)?.[0] || '').matchAll(/[ML](-?[\d.]+) -?[\d.]+/g)].map((m) => +m[1]);
+      assert.ok([...clipXs, ...endXs].every((x) => x > -0.01), `Band ${key}/${ends}: ragt über die Mittelachse (${Math.min(...clipXs, ...endXs)})`);
     }
   }
 }

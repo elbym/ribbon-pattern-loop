@@ -470,7 +470,24 @@ function straightBand(b, L) {
   return render(design, { length: L, repeats, strokeWidth: b.strokeWidth, opts: b.opts || {}, shapes: b.shapes || {} });
 }
 
+/** Polygon auf die Seite x ≥ 0 beschneiden (Sutherland–Hodgman an einer Halbebene; für Füllflächen und Ausschnitte). */
+function clipRight(poly) {
+  const out = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    if (a[0] >= 0) out.push(a);
+    if (a[0] >= 0 !== b[0] >= 0) {
+      const t = a[0] / (a[0] - b[0]);
+      out.push([0, a[1] + t * (b[1] - a[1])]);
+    }
+  });
+  return out;
+}
+
 let lastFlat = null; // { key, L, flat }: zuletzt gerendertes gerades Band (für quick)
+/** Ein Bandende, das näher als so viele mm an die Mittelachse kommt, wird mit seinem Spiegelbild verbunden. */
+const AXIS_SNAP = 2;
+let lastExt = null; //  { key, flat }: dasselbe, an der Mittelachse verlängert
 
 function renderBand({ seed, p, spine, pts, gap, single, band: b, parts, quick }) {
   const L = spine.length;
@@ -483,22 +500,35 @@ function renderBand({ seed, p, spine, pts, gap, single, band: b, parts, quick })
   const [vy, vh] = flat.svg.match(/viewBox="\S+ (\S+) \S+ (\S+)"/).slice(1).map(Number);
   const mid = vy + vh / 2;
   const sw = b.strokeWidth;
-  // Enden: Spitze aus zwei Linien, die sich hinter dem Band auf der Kurve treffen, oder ein Tropfen
-  const [top, bot] = [vy + sw * 1.5, vy + vh - sw * 1.5]; // Rand der Zeichnung (ohne Polster)
+  // Enden: Spitze aus Linien, die sich hinter dem Band auf der Kurve treffen, oder ein Tropfen. Die beiden äußeren Linien
+  // beginnen am Rand der Zeichnung (ohne Polster) und schließen die Motivzeilen ab, die Trennlinien laufen dazwischen weiter.
+  const [top, bot] = [vy + sw * 1.5, vy + vh - sw * 1.5];
+  const ys = [top, bot];
+  for (const y of (flat.lines || []).flat()) if (y > top && y < bot && ys.every((u) => Math.abs(u - y) > sw)) ys.push(y);
   const tip = p.bandEnds === 'gerade' ? 0 : Math.max(2, p.bandTip * (bot - top)); // Länge relativ zur Bandhöhe
   const stroke = (q) => taperStroke(q, () => sw, ['rund', 'rund']);
   const ends = [];
+  const endOf = []; // zu welchem Ende (0 = Anfang, Lf = Ende) jede Fläche gehört
   for (const [x, dir] of [[0, -1], [Lf, 1]]) {
     if (!tip) continue;
     const at = (t, y) => [x + dir * t, y];
     if (p.bandEnds === 'spitz') {
-      ends.push(stroke([at(0, top), at(tip, mid)]), stroke([at(0, bot), at(tip, mid)]));
+      // Jede Trennlinie läuft auf die Spitze zu; die inneren enden, bevor sie der nächsten äußeren Linie näher als
+      // Linie + 0,3 mm kommen (sonst liefen sie zu einem Fleck zusammen)
+      for (const y of ys) {
+        const outer = ys.filter((u) => (u - mid) * (y - mid) >= 0 && Math.abs(u - mid) > Math.abs(y - mid) + 1e-6);
+        const u = outer.length ? outer.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) : null;
+        // senkrechter Abstand zur steileren äußeren Linie: senkrecht gemessen um cos(Neigung) kleiner
+        const t = u === null ? 1 : 1 - ((sw + 0.3) * Math.hypot(tip, u - mid)) / tip / Math.abs(u - y);
+        if (t > 0.05) ends.push(stroke([at(0, y), at(tip * t, y + (mid - y) * t)]));
+      }
     } else {
       // Tropfen: Faden zur Kurve, rundes Ende außen
       const r = Math.max(sw, Math.min(vh * 0.18, tip * 0.25));
       ends.push(stroke([at(0, mid), at(tip - 2 * r, mid)]));
       ends.push(Array.from({ length: 24 }, (_, i) => at(tip - r + r * Math.cos((i / 24) * 2 * Math.PI), mid + r * Math.sin((i / 24) * 2 * Math.PI))));
     }
+    while (endOf.length < ends.length) endOf.push(x);
   }
   // Abbildung: Bandmitte auf die Kurve
   let fold = false;
@@ -510,9 +540,38 @@ function renderBand({ seed, p, spine, pts, gap, single, band: b, parts, quick })
     return [px + gap, py];
   };
   for (let i = 0; i <= 100; i++) map([(Lf * i) / 100, vy]), map([(Lf * i) / 100, vy + vh]); // Überschlag prüfen
-  const bent = bendWith(flat, map, '', [-tip, Lf + tip]);
-  const endPolys = ends.map((q) => q.map(map));
-  const inner = bent.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(/<desc>.*?<\/desc>/s, '');
+  // Ein Ende, das schon an der Mittelachse liegt, stößt dort an sein Spiegelbild: keine Spitze und kein Tropfen. Trifft die
+  // Kurve die Achse schräg, reicht eine Kante nicht bis zur Achse: dort wird das Band um ganze Kacheln verlängert (die Kurve
+  // läuft geradlinig weiter) und unten an der Achse abgeschnitten.
+  const atAxis = (x) => !single && [vy, mid, vy + vh].some((y) => map([x, y])[0] < AXIS_SNAP); // knapp davor rastet ein
+  const tw = Lf / Math.max(1, Math.round(Lf / b.tile));
+  // so viele Kacheln, bis Ober- und Unterkante die Achse erreichen (höchstens 10)
+  const reach = (x, dir) => {
+    if (!atAxis(x)) return 0;
+    let k = 1;
+    while (k < 10 && [vy, vy + vh].some((y) => map([x + dir * k * tw, y])[0] > 0)) k++;
+    return k * tw;
+  };
+  const [e0, e1] = [reach(0, -1), reach(Lf, 1)];
+  let band = flat;
+  if (e0 || e1) {
+    const xkey = `${key}|${Lf}|${e0}|${e1}`;
+    if (lastExt?.key !== xkey) lastExt = { key: xkey, flat: straightBand(b, Lf + e0 + e1) };
+    band = lastExt.flat;
+  }
+  const bent = bendWith(band, ([x, y]) => map([x - e0, y]), '', [-tip, Lf + e0 + e1 + tip]);
+  let endPolys = ends.filter((_, i) => !atAxis(endOf[i])).map((q) => q.map(map));
+  let inner = bent.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(/<desc>.*?<\/desc>/s, '');
+  // Paar: Reicht das Band über die Mittelachse, wird jede Hälfte an der Achse abgeschnitten. Beide stoßen dort auf Gehrung
+  // zusammen (Striche treffen ihr Spiegelbild genau auf der Achse), statt sich zu überkreuzen.
+  const edgeAt = (y) => Array.from({ length: 401 }, (_, i) => map([-e0 + ((Lf + e0 + e1) * i) / 400, y]));
+  const rim = [...edgeAt(vy), ...edgeAt(vy + vh).reverse()];
+  const crosses = !single && [...rim, ...endPolys.flat()].some(([x]) => x < 0);
+  if (crosses) {
+    const clip = clipRight(rim);
+    inner = inner.replace(/<clipPath id="band"><path d="[^"]*"\/>/, `<clipPath id="band"><path d="${pathOf(clip, 0)}"/>`);
+    endPolys = endPolys.map(clipRight).filter((q) => q.length > 2);
+  }
   const endSvg = endPolys.length ? `<g fill="#000">${endPolys.map((q) => `<path d="${pathOf(q, 0)}"/>`).join('')}</g>` : '';
 
   const [bx, by, bw, bh] = bent.svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).slice(1).map(Number);

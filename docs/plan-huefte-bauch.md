@@ -129,9 +129,9 @@ und `npm run check` keine Lücke < 0,3 mm findet.
 
 **Stand:** umgesetzt. Abweichungen: Aussparungen nur im breitesten Strang. `inlay` und die Punktraute gibt es nur über den
 Baukasten (würfeln würde alte Seeds ändern). Enden des Bandes: spitz, Tropfen (statt allgemein „Abschluss“) oder gerade.
-Offen: Bei Vorlagen, die die Mitte treffen (Beckenlinie), überschneiden sich die beiden Hälften des Bandes an der Achse; die
-Regel „überlappen oder 0,3 mm Lücke“ aus 1.2 gilt im Look „Band“ noch nicht. Die Spitze beginnt am äußersten Rand der
-Zeichnung, nicht an der äußersten Trennlinie.
+An der Mittelachse: Reicht das Band (oder seine Spitze) über die Achse oder kommt ihr näher als 2 mm, wird jede Hälfte an der
+Achse abgeschnitten und stößt auf Gehrung an ihr Spiegelbild (Ende an der Achse: ohne Spitze, um ganze Kacheln verlängert).
+Spitze: Die äußeren Linien beginnen am Rand der Zeichnung, alle Trennlinien laufen dazwischen in die Spitze.
 
 ### 2.1 Aussparungen (`geom.js`)
 

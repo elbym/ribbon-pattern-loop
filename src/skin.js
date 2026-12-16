@@ -10,6 +10,8 @@ import oberschenkel from './photos/oberschenkel.jpg';
 import oberarm from './photos/oberarm.jpg';
 import unterarm from './photos/unterarm.jpg';
 import wade from './photos/wade.jpg';
+import bauch from './photos/bauch.jpg';
+import huefte from './photos/huefte.jpg';
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,9 +22,11 @@ const PLACES = {
   unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[355, 257], [476, 202], [387, 336], [508, 276]] },
   wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[159, 347], [333, 292], [199, 467], [373, 412]] },
 };
-// Körperformen: points = [links, rechts] einer bekannten Strecke (span mm). Fotos fürs Bauch und Hüfte folgen
-// (docs/plan-huefte-bauch.md); bis dahin nur eigene Fotos.
-const BODY_PLACES = {};
+// Körperformen: points = [links, rechts] einer bekannten Strecke (span mm), hier die Taille von vorn
+const BODY_PLACES = {
+  bauch: { label: 'Bauch & Hüfte', src: bauch, span: 260, points: [[598, 240], [938, 240]] },
+  huefte: { label: 'Hüfte seitlich', src: huefte, span: 260, off: [58, 0], points: [[490, 480], [940, 480]] }, // off: Achse auf den Nabel
+};
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
 const BODY_HANDLES = ['Linker Punkt der Messstrecke', 'Rechter Punkt der Messstrecke'];
 const BODY_OWN = [[0.3, 0.45], [0.7, 0.45]];

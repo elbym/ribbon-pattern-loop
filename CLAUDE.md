@@ -186,7 +186,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   mm, z. B. Taille) → Maßstab und Drehung; Mittelachse der Form in ihrer Mitte plus Versatz `off` (mm, Ziehen am Foto),
   `angle` dreht die Form zusätzlich. Die Form ist `current.svg` (gerastert als `formTile`), `skin.redraw()` nach jeder
   Änderung. Ansichten und Fotos je Art getrennt (`all.band` / `all.body`, gemerkt unter `koerper:…`). Feste Fotos in
-  `BODY_PLACES` (noch leer, Fotos laut Plan fehlen: Eintrag mit `src`, `label`, `points` [links, rechts], `span`).
+  `BODY_PLACES` (`bauch`, `huefte`, Unsplash): Eintrag mit `src`, `label`, `points` [links, rechts], `span`.
 - Eigene Fotos nie speichern oder in den Link schreiben. Neue Stelle: Bild nach `src/photos/`, Eintrag in `PLACES`.
   Nur Ausschnitte ohne Gesicht und Logo, Quelle ins README und in den „Über“-Dialog (index.html).
 

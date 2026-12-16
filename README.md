@@ -27,7 +27,8 @@ und seitliche Ausläufer. Mit „Mitte dazu“ kommt so
 eine Achse mit eigener Nummer zwischen die Hälften eines Paares; die Anfasser in der Vorschau verschieben Lücken und Lage.
 Im Baukasten des Bandes gibt es dafür zusätzlich die Trennlinie „Balken mit Aussparungen“ und Punkte als Raute.
 Unter der Vorschau lässt sich die Form flach auf ein eigenes Foto legen: zwei Punkte auf eine Strecke bekannter Länge
-setzen (z. B. die Taille), dann stimmt die Größe; das Foto bleibt auf dem Gerät.
+setzen (z. B. die Taille), dann stimmt die Größe; das Foto bleibt auf dem Gerät. Mitgeliefert sind Fotos für
+Bauch & Hüfte (von vorn) und Hüfte seitlich.
 Bauch und Hüfte sind gewölbt: Bei langen Formen stimmen die Maße der flachen Schablone nur ungefähr.
 
 ## Favoriten
@@ -44,6 +45,10 @@ Fotos (zugeschnitten, [Pexels-Lizenz](https://www.pexels.com/license/)), alle au
 [ROCKETMANN TEAM](https://www.pexels.com/@rocketmann-prod/): [Oberarm,
 Unterarm und Oberschenkel](https://www.pexels.com/photo/woman-in-black-tank-top-and-shorts-sitting-on-the-floor-9486710/),
 [Wade](https://www.pexels.com/photo/photo-of-people-s-feet-on-tiptoe-9486774/).
+
+Körperformen (Bauch und Hüfte): zwei Fotos von Margo Evardson auf Unsplash (verkleinert,
+[Unsplash-Lizenz](https://unsplash.com/license)): [Bauch & Hüfte](https://unsplash.com/photos/dJb5mbzHuZ0),
+[Hüfte seitlich](https://unsplash.com/photos/yGjYQXdcSgQ).
 
 ## Bedienung
 

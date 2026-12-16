@@ -217,7 +217,9 @@
         <div class="field">
           <span class="label">Look</span>
           <div class="chips" id="kLooks"></div>
+          <p class="opthint" id="kAxisHint" hidden></p>
         </div>
+        <div id="kCurve">
         <div class="field">
           <span class="label">Kurve</span>
           <div class="chips" id="kPresets"></div>
@@ -237,10 +239,25 @@
         </label>
         <button type="button" id="kTake" class="btn" hidden>Muster aus Reiter „Band“ übernehmen</button>
         <label class="toggle"><input type="checkbox" id="kSingle" /><span>Nur eine Seite</span></label>
+        </div>
         <section class="field kit" aria-labelledby="kKitTitle">
           <h2 class="label" id="kKitTitle">Bausteine</h2>
           <div id="kKit" class="rowedit"></div>
         </section>
+        <div id="kMidAll">
+        <label class="toggle" id="kMidRow"><input type="checkbox" id="kMid" /><span>Mitte dazu (Ornament auf der Mittelachse)</span></label>
+        <div id="kMidBox" hidden>
+          <button type="button" id="kMidNew" class="btn">Mitte neu würfeln</button>
+          <label class="field">
+            <span class="label">Lage der Mitte <output id="kMidYOut"></output></span>
+            <input type="range" id="kMidY" step="1" />
+          </label>
+          <section class="field kit" aria-labelledby="kMidKitTitle">
+            <h2 class="label" id="kMidKitTitle">Bausteine der Mitte</h2>
+            <div id="kMidKit" class="rowedit"></div>
+          </section>
+        </div>
+        </div>
       </div>
 
       <div class="export">

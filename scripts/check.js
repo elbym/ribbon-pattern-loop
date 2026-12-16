@@ -241,7 +241,7 @@ function islands(shapes, tag) {
     for (const [key, pr] of Object.entries(SPINE_PRESETS))
       for (let seed = 1; seed <= 6; seed++) {
         const v = bodyLookVariant(look, seed);
-        for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
+        for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v, look)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
         const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 });
         const tag = `Körper ${look}/${key}/${seed}`;
         assert.ok(!r.fold && !/NaN|Infinity/.test(r.svg), `${tag}: kaputt`);
@@ -284,7 +284,7 @@ function islands(shapes, tag) {
           assert.ok(!touch && d >= 0.295, `${tag}: nur ${d.toFixed(2)} mm zwischen Form ${pk}`);
         }
         // Eingeschlossene Haut (Schlaufen, Zwickel zwischen Formen) muss einen Kreis von 0,8 mm fassen, sonst läuft sie zu
-        if (look === 'tribal') islands(shapes, tag);
+        if (look === 'tribal' || look === 'achse') islands(shapes, tag);
         // Inhalt jeder Form liegt in keiner anderen (ganz eingeschlossene Formen hätten keinen nahen Rand)
         for (const [i, A] of shapes.entries()) if (!A.strand) for (const B of shapes) if (B.poly && B !== A) assert.ok(!pointInPoly(...A.pts[0], B.poly), `${tag}: Form ${i} liegt in einer anderen`);
       }
@@ -340,6 +340,46 @@ function islands(shapes, tag) {
       assert.ok([...clipXs, ...endXs].every((x) => x > -0.01), `Band ${key}/${ends}: ragt über die Mittelachse (${Math.min(...clipXs, ...endXs)})`);
     }
   }
+}
+
+// „Mitte dazu“: Achse zwischen den Hälften jedes Paar-Looks, 0,3 mm Haut zum Paar (auch zum Ausschnitt des Bandes),
+// in jeder Lage; Achse und Paar stehen im Export, je eine Hälfte der Achse in jeder Druckhälfte.
+{
+  const dense = (poly, step = 0.1) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [a, b] = [poly[i], poly[(i + 1) % poly.length]];
+      const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+    }
+    return out;
+  };
+  for (const look of Object.keys(BODY_LOOKS).filter((l) => l !== 'achse'))
+    for (const [key, pr] of Object.entries(SPINE_PRESETS))
+      for (const [seed, y] of [[1, 0], [2, -40], [3, 30], [4, 80]]) {
+        const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25, mid: { seed: seed + 10, y } });
+        const tag = `Mitte ${look}/${key}/${seed}`;
+        assert.ok(!/NaN|Infinity/.test(r.svg) && r.halves.length === 2, `${tag}: kaputt`);
+        const cells = new Map();
+        const cell = (x, y) => `${Math.floor(x / 0.5)},${Math.floor(y / 0.5)}`;
+        for (const q of r.area) for (const [x, yy] of dense(q)) {
+          const k = cell(x, yy);
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push([x, yy]);
+        }
+        for (const q of r.mid)
+          for (const [x0, yy] of dense(q)) {
+            const x = Math.abs(x0);
+            assert.ok(!r.area.some((a) => pointInPoly(x, yy, a)), `${tag}: Mitte liegt im Paar`);
+            const [cx, cy] = [Math.floor(x / 0.5), Math.floor(yy / 0.5)];
+            for (let i = -1; i <= 1; i++)
+              for (let j = -1; j <= 1; j++)
+                for (const [u, w] of cells.get(`${cx + i},${cy + j}`) || [])
+                  assert.ok(Math.hypot(x - u, yy - w) >= 0.295, `${tag}: nur ${Math.hypot(x - u, yy - w).toFixed(2)} mm zwischen Mitte und Paar`);
+          }
+        const paths = (svg) => (svg.match(/<path /g) || []).length;
+        assert.ok(r.mid.length === 0 || paths(r.halves[0]) > paths(renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 }).halves[0]), `${tag}: Mitte fehlt im Druck`);
+      }
 }
 
 console.log('Alles in Ordnung.');

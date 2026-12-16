@@ -46,7 +46,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   plume.js         Einzelfeder in den Looks fließend, Ornament, Locken (`drawPlume`)
   lily.js          Lilie als Einzelmotiv (`renderLily`): 3D-Blüte, Knospen, Blätter, verdeckte Linien
   spine.js         Leitkurve (1–2 Bézierstücke) mit Bogenlänge, Abbildung (s, y) → Kurve, Vorlagen `SPINE_PRESETS`
-  body.js          Körperformen (`renderBody`): Stränge entlang der Leitkurve, Verzierungen, Paar
+  body.js          Körperformen (`renderBody`): Stränge entlang der Leitkurve, Verzierungen, Paar, „Mitte dazu“
+  axis.js          Look „Achse“: Gruppen von Elementen auf der Mittelachse (`drawAxis`, `axisVariant`)
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -60,6 +61,7 @@ src/photos/        zugeschnittene Pexels-Fotos aus einem Shooting (Quellen im RE
 src/favorites.js   Favoriten mit Vorschaubild (localStorage `bandmuster.favoriten`)
 src/editor.js      Form-Editor: ziehbare Anfasser (Pointer Events), viewBox 0…100
 src/spine-edit.js  Anfasser der Leitkurve direkt in der Vorschau (Reiter „Körper“)
+src/axis-edit.js   Anfasser auf der Mittelachse: Lücken zwischen Gruppen, Lage der Mitte
 scripts/render.js  Beispielbilder für visuelle Kontrolle
 ```
 
@@ -217,7 +219,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 
 ### Körperformen (`spine.js`, `body.js`, `src/spine-edit.js`, Reiter „Körper“)
 - Plan und weitere Stufen: `docs/plan-huefte-bauch.md`. Umgesetzt sind Stufe 1 (Look-Gruppe „Schwung“), Stufe 2
-  (Aussparungen, Look „Band“) und Stufe 3 (Look „Tribal“).
+  (Aussparungen, Look „Band“), Stufe 3 (Look „Tribal“) und Stufe 4 (Look „Achse“, „Mitte dazu“).
 - Leitkurve: Punkte in mm, x ab der Mittelachse (rechte Körperseite), y nach unten. 4 Punkte = ein Stück, 7 = zwei Stücke;
   am Übergang hält `smoothSpine` C2, J, C3 auf einer Geraden. `cleanSpine` prüft Punkte aus dem Hash (Rahmen `FRAME`).
 - Gezeichnet wird gerade in (s, y) und mit `spine.map` auf die Kurve gelegt. Überschlag (1 − k·y ≤ 0) meldet `fold`; die
@@ -259,8 +261,18 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   0,8 mm fasst (`fitsCircle`), sonst normaler Dorn. Die Tribal-Felder stehen in `bodyVariant` mit festen Werten (ohne rng)
   und werden nur im Look gewürfelt. `npm run check` prüft Hautinseln über ein Raster (`islands`, Reste ≤ 4 Zellen zählen
   nicht) und wertet zwei Stränge, deren engste Stelle in einer dritten schwarzen Fläche liegt, als verbunden.
+- Look „Achse“ (axis.js): keine Leitkurve, symmetrisch um x = 0, Gruppen untereinander. Bausteine eigene: `AXIS_PARTS`
+  (kit.js, je Gruppe `e n s r f u d t k o a g` + Nummer), `cleanBody(raw, look)` prüft sie für `achse`, `bodyPartsFor`
+  zeigt nur vorhandene Gruppen. Elemente einer Gruppe stehen im Abstand `d` übereinander (senkrechter Abstand = kleinster
+  Abstand); Spitzen sind schmale Tropfen über/unter der Gruppe; Ausläufer (rechts gezeichnet, links gespiegelt) nur, wo
+  das Punktraster 0,3 mm frei meldet. Ergebnis `axis.groups` (y0/y1 je Gruppe) für die Anfasser.
+- „Mitte dazu“ (jeder Paar-Look, nicht bei „nur eine Seite“): `renderBody({ …, mid: { seed, parts, y } })` → `addMid`.
+  Das Paar liefert seine rechte Fläche als `area` (Band: beschnittener Ausschnitt und Enden); Achsen-Elemente, die ihr
+  näher als 0,3 mm kommen, entfallen. y = Versatz zur Mitte der Zeichnung. Druckhälften bekommen je die an der Achse
+  geschnittene Hälfte. Hash: `kmid`, `kmseed`, `kmy`, `kmb` (durch `cleanAxis`).
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
-  Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur).
+  Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur). Die Anfasser der Achse
+  (`.axisedit`, axis-edit.js) greifen in der Capture-Phase, damit nicht zugleich die Leitkurve gezogen wird.
 
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.

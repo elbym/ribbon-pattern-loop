@@ -1,5 +1,6 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, cleanBand, bodyLookVariant, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, cleanBand, bodyLookVariant, axisLookVariant, cleanAxis, AXIS_PARTS, axisPartsFor, MID_Y, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
+import { createAxisEdit } from './axis-edit.js';
 import { createSpineEdit } from './spine-edit.js';
 import { createEditor } from './editor.js';
 import { createKit, controls, refill } from './kit.js';
@@ -45,7 +46,7 @@ const pushState = () => {
   const snap =
     mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye }
     : mode === 'lilie' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, bloom: s.bloom, turn: s.turn, open: s.open }
-    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single, band: s.band }
+    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single, band: s.band, mid: s.mid, midSeed: s.midSeed, midParts: s.midParts, midY: s.midY }
     : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
@@ -154,6 +155,8 @@ function syncInputs() {
   for (const k of Object.keys(LILY_PARAMS)) $(lId(k)).value = lily[k];
   for (const k of ['gap', 'hip']) $(kId(k)).value = body[k];
   $('kSingle').checked = body.single;
+  $('kMid').checked = body.mid;
+  $('kMidY').value = body.midY;
   if (openForm) editor.set(state.shapes[openForm] || defaultShape(openForm));
 }
 
@@ -326,7 +329,7 @@ function newSeed(seed) {
   update();
   resetKit();
 }
-const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : mode === 'koerper' ? drawBodyKit() : kit.reset());
+const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : mode === 'koerper' ? (drawBodyKit(), drawMidKit()) : kit.reset());
 
 $('seed').addEventListener('change', (e) => {
   const v = parseInt(e.target.value, 10);
@@ -460,12 +463,41 @@ const bandSnapshot = () => ({
   opts: state.opts, kit: state.kit, tile: state.length / state.repeats,
 });
 const maskObj = (m) => Object.fromEntries(OPTIONS.map((o, i) => [o.key, !!(m & (1 << i))]));
-const bodyInput = (o) => ({ ...o, band: o.band ? { ...o.band, opts: maskObj(o.band.opts), shapes: state.shapes } : undefined });
+const midParts = () => body.midParts || cleanAxis(axisLookVariant(body.midSeed));
+const bodyInput = (o) => ({
+  ...o,
+  band: o.band ? { ...o.band, opts: maskObj(o.band.opts), shapes: state.shapes } : undefined,
+  mid: o.mid && o.look !== 'achse' ? { seed: o.midSeed, parts: midParts(), y: o.midY } : null,
+});
 const bodyFolds = (o) => renderBody({ ...bodyInput(o), quick: true }).fold; // Überschlag hängt nicht vom Strecken ab
 const spineEdit = createSpineEdit($('preview'), {
   get: () => ({ pts: body.spine, gap: body.gap }),
   valid: (pts) => !bodyFolds({ ...body, parts: bodyParts(), spine: pts }),
   change: (pts, done) => step(() => Object.assign(body, { spine: pts, preset: null }), done),
+});
+// Anfasser auf der Achse: Lücken zwischen Gruppen, bei „Mitte dazu“ auch die Lage der ganzen Mitte
+let axisStart = null; // Stand bei Zugbeginn
+const axisEdit = createAxisEdit($('preview'), {
+  get: () => current?.axis && { ...current.axis, move: body.look !== 'achse' },
+  gap(i, dy, done) {
+    const own = body.look === 'achse';
+    axisStart ||= own ? bodyParts() : midParts();
+    const r = AXIS_PARTS['g' + i];
+    const v = +Math.max(r.min, Math.min(r.max, axisStart['g' + i] + dy)).toFixed(1);
+    step(() => (own ? (body.parts = { ...axisStart, ['g' + i]: v }) : (body.midParts = { ...axisStart, ['g' + i]: v })), done);
+    if (done) {
+      axisStart = null;
+      own ? drawBodyKit() : drawMidKit();
+    }
+  },
+  move(dy, done) {
+    axisStart ||= { y: body.midY };
+    step(() => (body.midY = Math.round(Math.max(MID_Y.min, Math.min(MID_Y.max, axisStart.y + dy)))), done);
+    if (done) {
+      axisStart = null;
+      $('kMidY').value = body.midY;
+    }
+  },
 });
 for (const [key, label] of Object.entries(BODY_LOOKS)) {
   const b = document.createElement('button');
@@ -530,14 +562,39 @@ $('kSingle').addEventListener('change', (e) => {
   body.single = e.target.checked;
   update();
 });
-const bodyParts = () => body.parts || cleanBody(bodyLookVariant(body.look, body.seed));
+const bodyParts = () => body.parts || cleanBody(bodyLookVariant(body.look, body.seed), body.look);
 function drawBodyKit() {
   const parts = bodyParts();
-  refill($('kKit'), controls(bodyPartsFor(parts.count, body.look), parts, (k, v, done) => {
+  const axis = body.look === 'achse';
+  refill($('kKit'), controls(bodyPartsFor(axis ? parts.groups : parts.count, body.look), parts, (k, v, done) => {
     step(() => (body.parts = { ...bodyParts(), [k]: v }), done);
-    if (k === 'count' && done) drawBodyKit();
+    if ((k === 'count' || k === 'groups') && done) drawBodyKit();
   }, 'kp'));
 }
+// „Mitte dazu“: Achse mit eigener Nummer und eigenen Bausteinen
+function drawMidKit() {
+  const parts = midParts();
+  refill($('kMidKit'), controls(axisPartsFor(parts.groups), parts, (k, v, done) => {
+    step(() => (body.midParts = { ...midParts(), [k]: v }), done);
+    if (k === 'groups' && done) drawMidKit();
+  }, 'km'));
+}
+$('kMid').addEventListener('change', (e) => {
+  pushState();
+  body.mid = e.target.checked;
+  update();
+});
+$('kMidNew').addEventListener('click', () => {
+  pushState();
+  Object.assign(body, { midSeed: randomSeed(), midParts: null });
+  update();
+  drawMidKit();
+});
+$('kMidY').min = MID_Y.min;
+$('kMidY').max = MID_Y.max;
+$('kMidY').value = body.midY;
+for (const [ev, done] of [['input', false], ['change', true]])
+  $('kMidY').addEventListener(ev, () => step(() => (body.midY = Number($('kMidY').value)), done));
 
 // --- Favoriten ----------------------------------------------------------------
 createFavorites({
@@ -631,7 +688,7 @@ $('aboutOpen').addEventListener('click', () => $('about').showModal());
 // Vorschau antippen = vergrößern (auf dem Handy seitlich scrollen)
 $('preview').addEventListener('click', () => {
   $('preview').classList.toggle('zoom');
-  if (mode === 'koerper') spineEdit.draw();
+  if (mode === 'koerper') spineEdit.draw(), axisEdit.draw();
 });
 
 // --- Rendern ---------------------------------------------------------------
@@ -640,7 +697,8 @@ function update() {
   else if (mode === 'lilie') updateLily();
   else if (mode === 'koerper') updateBody();
   else updateBand();
-  spineEdit.show(mode === 'koerper');
+  spineEdit.show(mode === 'koerper' && body.look !== 'achse');
+  axisEdit.show(mode === 'koerper');
   $('seed').value = active().seed;
   $('back').disabled = !histories[mode].length;
   writeHash();
@@ -680,10 +738,22 @@ function updateLily() {
 
 function updateBody() {
   current = renderBody({ ...bodyInput({ ...body, parts: bodyParts() }), quick: dragging });
+  const axis = body.look === 'achse';
   $('kTake').hidden = body.look !== 'band';
+  $('kCurve').hidden = axis;
+  $('kAxisHint').hidden = !axis && !(body.mid && !body.single);
+  $('kAxisHint').textContent = axis
+    ? 'Die Anfasser in der Vorschau nach oben oder unten ziehen: ändert die Lücken zwischen den Gruppen.'
+    : 'Den Anfasser neben der Mitte nach oben oder unten ziehen: verschiebt die Mitte (die übrigen ändern die Lücken).';
+  $('kMidAll').hidden = axis || body.single;
+  $('kMidBox').hidden = !body.mid;
+  $('kMid').checked = body.mid;
+  $('kMidYOut').textContent = `${body.midY > 0 ? '+' : ''}${body.midY} mm`;
   showSvg();
   const where = body.preset ? SPINE_PRESETS[body.preset].label : 'eigene Kurve';
-  $('desc').textContent = `Körper · ${BODY_LOOKS[body.look]} · ${where} · ${body.single ? 'eine Seite' : 'Paar'}`;
+  $('desc').textContent = axis
+    ? 'Körper · Achse (Mittelachse, gespiegelt)'
+    : `Körper · ${BODY_LOOKS[body.look]} · ${where} · ${body.single ? 'eine Seite' : body.mid ? 'Paar mit Mitte' : 'Paar'}`;
   $('dims').textContent = `${current.width.toFixed(0)} × ${current.height.toFixed(0)} mm`;
   for (const c of document.querySelectorAll('.chip[data-body]')) {
     c.classList.toggle('on', c.dataset.body === body.look);
@@ -786,6 +856,9 @@ const bodyParams = () => ({
   ...(body.single ? { k1: 1 } : {}),
   ...(body.parts ? { kb: packJson(body.parts) } : {}),
   ...(body.band ? { kband: packJson(body.band) } : {}),
+  ...(body.mid ? { kmid: 1 } : {}),
+  kmseed: body.midSeed, kmy: body.midY,
+  ...(body.midParts ? { kmb: packJson(body.midParts) } : {}),
 });
 function writeHash() {
   try {
@@ -853,7 +926,15 @@ function readBody(hash = location.hash.slice(1)) {
   }
   o.single = p.get('k1') === '1';
   const parts = readJson('kb', hash);
-  return { ...o, parts: parts && cleanBody(parts), band: cleanBand(readJson('kband', hash), STYLES) };
+  // „Mitte dazu“: eigene Nummer, Lage und Bausteine
+  o.mid = p.get('kmid') === '1';
+  o.midSeed = parseInt(p.get('kmseed'), 10);
+  if (!(o.midSeed > 0)) o.midSeed = randomSeed();
+  const my = p.has('kmy') ? Number(p.get('kmy')) : NaN;
+  o.midY = Number.isFinite(my) ? Math.round(Math.max(MID_Y.min, Math.min(MID_Y.max, my))) : MID_Y.def;
+  const mp = readJson('kmb', hash);
+  o.midParts = mp && cleanAxis(mp);
+  return { ...o, parts: parts && cleanBody(parts, o.look), band: cleanBand(readJson('kband', hash), STYLES) };
 }
 function readHash(hash = location.hash.slice(1)) {
   try {
@@ -878,4 +959,5 @@ kit.draw();
 drawFeatherKit();
 drawLilyKit();
 drawBodyKit();
+drawMidKit();
 update();

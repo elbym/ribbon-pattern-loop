@@ -13,6 +13,7 @@ import { bendWith } from './bend.js';
 import { compose, applyKit } from './compose.js';
 import { render } from './render.js';
 import { makeSpine, roundSpine, SPINE_PRESETS } from './spine.js';
+import { drawAxis, axisLookVariant } from './axis.js';
 
 /** Lichter Abstand zwischen zwei schwarzen Flächen in mm. */
 const CLEAR = 0.3;
@@ -21,7 +22,7 @@ const SLACK = 0.1;
 const DS = 0.25; // Abtastung entlang der Kurve in mm
 export const MAX_STRANDS = 6;
 
-export const BODY_LOOKS = { fein: 'Feine Linien', breit: 'Breite Stränge', fahne: 'Fahne', band: 'Band', tribal: 'Tribal' };
+export const BODY_LOOKS = { fein: 'Feine Linien', breit: 'Breite Stränge', fahne: 'Fahne', band: 'Band', tribal: 'Tribal', achse: 'Achse' };
 
 /** Regler: Grenzen gelten für Oberfläche und URL-Hash. Die Länge steckt in den Kurvenpunkten. */
 export const BODY_PARAMS = {
@@ -101,8 +102,8 @@ export function bodyVariant(look, rng) {
   return p;
 }
 
-/** Gewürfelte Bausteine eines Looks (Startpunkt für „Bausteine“). */
-export const bodyLookVariant = (look, seed) => bodyVariant(look, createRng(seed));
+/** Gewürfelte Bausteine eines Looks (Startpunkt für „Bausteine“). Look „Achse“ hat eigene Bausteine (axis.js). */
+export const bodyLookVariant = (look, seed) => (look === 'achse' ? axisLookVariant(seed) : bodyVariant(look, createRng(seed)));
 
 // --- Stränge -----------------------------------------------------------------------
 
@@ -593,8 +594,14 @@ const pathOf = (poly, dx) => 'M' + poly.map(([x, y]) => `${n(x + dx)} ${n(y)}`).
  * @returns {{ svg, width, height, fold, shapes, dots, halves?: [svgRechts, svgLinks] }}
  *   shapes/dots: rechte Seite in Endkoordinaten (für die Prüfung), halves: je Seite mit Mittelachse (für den Druck).
  */
-export function renderBody({ seed, look = 'fein', parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false }) {
-  if (!Object.hasOwn(BODY_LOOKS, look)) look = 'fein';
+export function renderBody(o) {
+  const look = Object.hasOwn(BODY_LOOKS, o.look) ? o.look : 'fein';
+  if (look === 'achse') return renderAxis(o);
+  const out = renderPair({ ...o, look });
+  return o.mid && !o.single ? addMid(out, o.mid) : out;
+}
+
+function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false }) {
   const p = parts || bodyLookVariant(look, seed);
   const spine = makeSpine(pts);
   if (look === 'band') return renderBand({ seed, p, spine, pts, gap, single, band, parts, quick });
@@ -635,7 +642,10 @@ export function renderBody({ seed, look = 'fein', parts = null, spine: pts = SPI
   const right = `<g fill="#000">${body}</g>`;
   const left = single ? '' : `<g fill="#000" transform="scale(-1,1)">${body}</g>`;
   const svg = head(x0 - pad, W) + right + left + '</svg>';
-  const out = { svg, width: W, height: H, fold: f.fold, shapes: f.polys.map((q) => q.map(([x, y]) => [x + dx, y])), strands: f.strands, holes: f.holes.map((hs) => hs.map((q) => q.map(([x, y]) => [x + dx, y]))), dots: f.dots.map(([x, y, r]) => [x + dx, y, r]) };
+  const shapes = f.polys.map((q) => q.map(([x, y]) => [x + dx, y]));
+  const dots = f.dots.map(([x, y, r]) => [x + dx, y, r]);
+  const area = [...shapes, ...dots.map(([x, y, r]) => Array.from({ length: 24 }, (_, k) => [x + r * Math.cos((k * Math.PI) / 12), y + r * Math.sin((k * Math.PI) / 12)]))];
+  const out = { svg, width: W, height: H, fold: f.fold, shapes, strands: f.strands, holes: f.holes.map((hs) => hs.map((q) => q.map(([x, y]) => [x + dx, y]))), dots, area };
   if (!single) {
     // Druck: jede Seite für sich, mit der Mittelachse als dünner Passlinie
     const axis = `<path d="M0 ${n(y0 - pad)}V${n(y1 + pad)}" stroke="#000" stroke-width="0.2" stroke-dasharray="3 2"/>`;
@@ -780,11 +790,80 @@ function renderBand({ seed, p, spine, pts, gap, single, band: b, parts, quick })
   // Die Hälften brauchen eigene Namen für den Ausschnitt, sonst gilt im gemeinsamen SVG nur einer
   const right = inner + endSvg;
   const left = single ? '' : `<g transform="scale(-1,1)">${right.replace(/id="band"/, 'id="bandL"').replace(/url\(#band\)/g, 'url(#bandL)')}</g>`;
-  const out = { svg: head(x0 - pad, W) + right + left + '</svg>', width: W, height: H, fold, shapes: [], strands: 0, holes: [], dots: [] };
+  const area = [crosses ? clipRight(rim) : rim, ...endPolys];
+  const out = { svg: head(x0 - pad, W) + right + left + '</svg>', width: W, height: H, fold, shapes: [], strands: 0, holes: [], dots: [], area };
   if (!single) {
     const axis = `<path d="M0 ${n(y0 - pad)}V${n(y1 + pad)}" stroke="#000" stroke-width="0.2" stroke-dasharray="3 2"/>`;
     const hw = x1 + pad;
     out.halves = [head(-pad, hw) + axis + right + '</svg>', head(-hw, hw) + axis + left + '</svg>'];
   }
   return out;
+}
+
+// --- Look „Achse“ und „Mitte dazu“ --------------------------------------------------
+
+const boxOf = (polys) => {
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const q of polys) for (const [x, y] of q) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+  return [x0, x1, y0, y1];
+};
+const axisPaths = (polys) => polys.map((q) => `<path d="${pathOf(q, 0)}"/>`).join('');
+
+/** Look „Achse“: Ornament auf der Mittelachse, ohne Leitkurve. */
+function renderAxis({ seed, parts = null }) {
+  const p = parts || axisLookVariant(seed);
+  const a = drawAxis(p);
+  const [x0, x1, y0, y1] = boxOf(a.polys);
+  const pad = 2;
+  const [W, H] = [Math.max(-x0, x1) * 2 + 2 * pad, y1 - y0 + 2 * pad];
+  const info = `Körperform seed=${seed} look=achse${parts ? ' bausteine=' + JSON.stringify(parts) : ''}`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}mm" height="${n(H)}mm" viewBox="${n(-W / 2)} ${n(y0 - pad)} ${n(W)} ${n(H)}">` +
+    `<desc>${info}</desc><g fill="#000">${axisPaths(a.polys)}</g></svg>`;
+  return { svg, width: W, height: H, fold: false, shapes: a.polys, strands: 0, holes: a.polys.map(() => []), dots: [], axis: { groups: a.groups, half: Math.max(-x0, x1) } };
+}
+
+/** Lage der Mitte: y = Mitte der Zeichnung des Paares + Versatz (mm). */
+export const MID_Y = { min: -200, max: 200, def: 0 };
+
+/**
+ * „Mitte dazu“: eine Achse zwischen den Hälften eines Paares. mid = { seed, parts, y }. Elemente, die dem Paar näher als
+ * 0,3 mm kommen, entfallen. Die Druckhälften bekommen je ihre Hälfte der Achse (an der Mittellinie geschnitten).
+ */
+function addMid(out, mid) {
+  const p = mid.parts || axisLookVariant(mid.seed);
+  const [, vy, , vh] = out.svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).slice(1).map(Number);
+  const grid = dotGrid(0.5);
+  for (const q of out.area) boundary(q).forEach(([x, y]) => grid.add(x, y));
+  const keep = { taken: (x, y, d) => grid.taken(x, y, d), inside: (x, y) => out.area.some((q) => pointInPoly(x, y, q)) };
+  const height = drawAxis(p).height;
+  const top = vy + vh / 2 + (mid.y || 0) - height / 2;
+  const a = drawAxis(p, { top, keep });
+  const pad = 2;
+  const [, ax1, ay0, ay1] = a.polys.length ? boxOf(a.polys) : [0, 0, top, top];
+  const info = ` mitte: seed=${mid.seed} lage=${n(mid.y || 0)}mm${mid.parts ? ' bausteine=' + JSON.stringify(mid.parts) : ''}`;
+  /** Ausschnitt vergrößern, Achse einsetzen, Beschreibung ergänzen. x-Bereich [l, r] (r: rechte Kante bleibt mindestens). */
+  const grow = (svg, polys, half) => {
+    const [x, y, w, h] = svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).slice(1).map(Number);
+    const ny0 = Math.min(y, ay0 - pad);
+    const ny1 = Math.max(y + h, ay1 + pad);
+    let [nx0, nx1] = [x, x + w];
+    if (half !== 'left') nx1 = Math.max(nx1, ax1 + pad);
+    if (half !== 'right') nx0 = Math.min(nx0, -ax1 - pad);
+    const W = nx1 - nx0;
+    const H = ny1 - ny0;
+    const g = half === 'left' ? `<g fill="#000" transform="scale(-1,1)">${axisPaths(polys)}</g>` : `<g fill="#000">${axisPaths(polys)}</g>`;
+    return svg
+      .replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}mm" height="${n(H)}mm" viewBox="${n(nx0)} ${n(ny0)} ${n(W)} ${n(H)}">`)
+      .replace(/<\/desc>/, info + '</desc>')
+      .replace(/<\/svg>$/, g + '</svg>');
+  };
+  const res = { ...out, svg: grow(out.svg, a.polys) };
+  const [, , w2, h2] = res.svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).slice(1).map(Number);
+  Object.assign(res, { width: w2, height: h2, mid: a.polys, axis: { groups: a.groups, half: a.polys.length ? ax1 : 3 } });
+  if (out.halves) {
+    const right = a.polys.map(clipRight).filter((q) => q.length > 2);
+    res.halves = [grow(out.halves[0], right, 'right'), grow(out.halves[1], right, 'left')];
+  }
+  return res;
 }

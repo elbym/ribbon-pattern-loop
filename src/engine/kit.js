@@ -11,6 +11,7 @@ import { MOTIFS, SEPARATORS, separatorHeight, drawSeparator } from './motifs.js'
 import { n } from './svg.js';
 import { CUTOUTS } from './geom.js';
 import { MAX_STRANDS } from './body.js';
+import { MAX_GROUPS, AXIS_ELEMENTS } from './axis.js';
 
 const bool = (label, def = false) => ({ type: 'bool', label, def });
 const pick = (label, options, def = Object.keys(options)[0]) => ({ type: 'pick', label, options, def });
@@ -396,7 +397,33 @@ export const BODY_PARTS = {
   loops: pick('Schlaufen', { none: 'keine', alle: 'alle Dornen', wechsel: 'jeder zweite' }),
   thornDots: pick('Punkte an den Dornen', { none: 'keine', spitzen: 'hinter den Spitzen' }),
 };
-export const cleanBody = (raw) => cleanAll(BODY_PARTS, raw);
+/** Bausteine prüfen; Look „Achse“ hat eigene (AXIS_PARTS). */
+export const cleanBody = (raw, look) => (look === 'achse' ? cleanAxis(raw) : cleanAll(BODY_PARTS, raw));
+
+/** Bausteine einer Achse (Look „Achse“ und „Mitte dazu“), je Gruppe mit Nummer. */
+export const AXIS_PARTS = {
+  groups: num('Gruppen', 1, MAX_GROUPS, 1, 1),
+  ...Object.fromEntries(
+    Array.from({ length: MAX_GROUPS }, (_, k) => k + 1).flatMap((i) => [
+      ['e' + i, pick(`Gruppe ${i}: Element`, AXIS_ELEMENTS)],
+      ['n' + i, num(`Gruppe ${i}: Anzahl`, 1, 8, 1, 1)],
+      ['s' + i, num(`Gruppe ${i}: Größe in mm`, 1.5, 40, 0.1, 6)],
+      ['r' + i, num(`Gruppe ${i}: Breite (× Größe)`, 0.3, 3, 0.01, 0.7)],
+      ['f' + i, num(`Gruppe ${i}: Größe am Ende (× Anfang)`, 0.3, 2, 0.01, 1)],
+      ['u' + i, pick(`Gruppe ${i}: Spitze zeigt`, { oben: 'nach oben', unten: 'nach unten', wechsel: 'im Wechsel' })],
+      ['d' + i, num(`Gruppe ${i}: Abstand der Elemente in mm`, 0.6, 15, 0.1, 1.5)],
+      ['t' + i, num(`Gruppe ${i}: Länge der Spitzen in mm (0 = keine)`, 0, 40, 0.1, 0)],
+      ['k' + i, pick(`Gruppe ${i}: Spitzen`, { beide: 'oben und unten', oben: 'nur oben', unten: 'nur unten' })],
+      ['o' + i, pick(`Gruppe ${i}: seitliche Ausläufer`, { none: 'keine', punkte: 'Punkte', tropfen: 'Tropfen', dorn: 'Dornen' })],
+      ['a' + i, num(`Gruppe ${i}: Länge der Ausläufer in mm`, 1, 25, 0.1, 4)],
+      ['g' + i, num(`Gruppe ${i}: Lücke darunter in mm`, 0.6, 120, 0.1, 10)],
+    ])
+  ),
+};
+export const cleanAxis = (raw) => cleanAll(AXIS_PARTS, raw);
+/** Regler der vorhandenen Gruppen; die Lücke unter der letzten Gruppe gibt es nicht. */
+export const axisPartsFor = (groups) =>
+  Object.fromEntries(Object.entries(AXIS_PARTS).filter(([k]) => k === 'groups' || (+k.slice(1) <= groups && k !== 'g' + groups)));
 /**
  * Muster für den Look „Band“ (aus dem Reiter Band übernommen, steht im Link als kband). opts = Bitmaske wie o= im Link,
  * tile = Kachelbreite in mm. Gibt null zurück, wenn das Muster unbrauchbar ist.
@@ -419,7 +446,7 @@ const THORN_KEYS = ['thorns', 'thornLen', 'thornW', 'thornAngle', 'thornCurl', '
 const TRIBAL_KEYS = ['w1', 'peak', 'taper', 'endA', 'endB', 'slant', ...THORN_KEYS, 'dotD', 'side'];
 const TRIBAL_LABELS = { w1: 'Breite der Mittellinie in mm', side: 'Seite bei „nur eine Seite“' };
 export const bodyPartsFor = (count, look) =>
-  Object.fromEntries(
+  look === 'achse' ? axisPartsFor(count) : Object.fromEntries(
     Object.entries(BODY_PARTS).map(([k, v]) => [k, look === 'tribal' && TRIBAL_LABELS[k] ? { ...v, label: TRIBAL_LABELS[k] } : v]).filter(([k]) =>
       look === 'band'
         ? BAND_KEYS.includes(k)

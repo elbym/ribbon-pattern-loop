@@ -21,6 +21,9 @@ Die Kurve kommt aus einer Vorlage und lässt sich in der Vorschau an den Punkten
 sie für eine S-Form. Looks: feine Linien, breite Stränge (mit Unterbrechung, Punkten, Haken, Aussparungen), Fahne
 (Federstriche), Band: das Muster aus dem Reiter „Band“ entlang der Kurve gebogen, mit spitzen, runden oder geraden Enden,
 und Tribal: eine Mittellinie mit sichelförmigen Dornen oder Schlaufen, gespiegelt, versetzt oder einseitig.
+Der Look „Achse“ setzt Gruppen kleiner Ornamente senkrecht auf die Mittelachse (Nabel, Brustbein, Wirbelsäule): Tropfen,
+Blätter, Rauten, Punkte, Halbmonde, Bögen und Querstriche, dazu Spitzen und seitliche Ausläufer. Mit „Mitte dazu“ kommt so
+eine Achse mit eigener Nummer zwischen die Hälften eines Paares; die Anfasser in der Vorschau verschieben Lücken und Lage.
 Im Baukasten des Bandes gibt es dafür zusätzlich die Trennlinie „Balken mit Aussparungen“ und Punkte als Raute.
 Bauch und Hüfte sind gewölbt: Bei langen Formen stimmen die Maße der flachen Schablone nur ungefähr.
 

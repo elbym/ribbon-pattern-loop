@@ -182,6 +182,11 @@ der Mittellinie steuert „Verjüngung zu den Enden“. Senkrecht auf der Achse 
 
 ## Stufe 4: Look „Achse“ und Kombination mit dem Paar (Gruppe E)
 
+**Stand:** umgesetzt (axis.js, „Mitte dazu“ in body.js, Anfasser in axis-edit.js). Abweichungen: „Punkte“ ist ein Dreieck
+aus drei Punkten, die Spitzen oben/unten sind schmale Tropfen über und unter der Gruppe. Bei „Mitte dazu“ entfallen
+Elemente, die dem Paar näher als 0,3 mm kommen (statt das Paar zu verschieben). Die Lage der Mitte ist ein Versatz zur Mitte
+der Zeichnung des Paares. Tribal senkrecht auf der Achse (949a, Brust) gibt es noch nicht.
+
 ### 4.1 Achse
 
 - Senkrecht, links/rechts gespiegelt. **Gruppen** von Elementen entlang der Achse, mit Lücken dazwischen (Nabel, oder

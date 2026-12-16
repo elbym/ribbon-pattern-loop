@@ -169,7 +169,7 @@ Spitze: Die äußeren Linien beginnen am Rand der Zeichnung, alle Trennlinien la
 
 **Stand:** umgesetzt als Paar-Look. Abweichungen: Dornen sind Sicheln (Winkel + Krümmung) oder Schlaufen; Schlaufen verbinden
 einen Dorn mit der Mittellinie, nicht zwei Dornen miteinander. Kreise am Dornende gibt es nicht, nur Punkte. Die Spitzenlänge
-der Mittellinie steuert „Verjüngung zu den Enden“. Senkrecht auf der Achse (949a, Brust) kommt mit Stufe 4.
+der Mittellinie steuert „Verjüngung zu den Enden“. Senkrecht auf der Achse (949a, Brust): Element „Tribal“ der Achse (Stufe 4).
 
 - Mittellinie als `taperStroke`, davon zweigen **Dornen** ab: kurze, gebogene `taperStroke`s, beidseitig, spiegelbildlich
   zur Mittellinie oder versetzt. Dornen dürfen sich zu Schlaufen verbinden (844f), die Innenfläche bleibt Haut.
@@ -185,7 +185,8 @@ der Mittellinie steuert „Verjüngung zu den Enden“. Senkrecht auf der Achse 
 **Stand:** umgesetzt (axis.js, „Mitte dazu“ in body.js, Anfasser in axis-edit.js). Abweichungen: „Punkte“ ist ein Dreieck
 aus drei Punkten, die Spitzen oben/unten sind schmale Tropfen über und unter der Gruppe. Bei „Mitte dazu“ entfallen
 Elemente, die dem Paar näher als 0,3 mm kommen (statt das Paar zu verschieben). Die Lage der Mitte ist ein Versatz zur Mitte
-der Zeichnung des Paares. Tribal senkrecht auf der Achse (949a, Brust) gibt es noch nicht.
+der Zeichnung des Paares. Tribal senkrecht auf der Achse (949a, Brust) ist ein Element der Achse („Tribal“), geht also
+auch als „Mitte dazu“ über einem Paar (Brust + Bauch).
 
 ### 4.1 Achse
 

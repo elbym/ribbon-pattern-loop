@@ -429,7 +429,7 @@ function fitsCircle(poly, r) {
  * näher als 0,3 mm kämen, werden gekürzt; die dicksten Stellen kommen zuerst dran und werden deshalb am längsten.
  * Mittellinie und Dornen zählen als Stränge (dürfen sich berühren), Punkte als Verzierung.
  */
-function drawTribal(spine, p) {
+export function drawTribal(spine, p) {
   const L = spine.length;
   let fold = false;
   const mapPt = ([s, y]) => {
@@ -820,7 +820,7 @@ function renderAxis({ seed, parts = null }) {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}mm" height="${n(H)}mm" viewBox="${n(-W / 2)} ${n(y0 - pad)} ${n(W)} ${n(H)}">` +
     `<desc>${info}</desc><g fill="#000">${axisPaths(a.polys)}</g></svg>`;
-  return { svg, width: W, height: H, fold: false, shapes: a.polys, strands: 0, holes: a.polys.map(() => []), dots: [], axis: { groups: a.groups, half: Math.max(-x0, x1) } };
+  return { svg, width: W, height: H, fold: false, shapes: a.polys, strands: a.strands, holes: a.polys.map(() => []), dots: [], axis: { groups: a.groups, half: Math.max(-x0, x1) } };
 }
 
 /** Lage der Mitte: y = Mitte der Zeichnung des Paares + Versatz (mm). */

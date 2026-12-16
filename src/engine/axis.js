@@ -8,12 +8,16 @@
 
 import { createRng } from './rng.js';
 import { dotGrid, pointInPoly, taperStroke } from './geom.js';
+import { makeSpine } from './spine.js';
+import { drawTribal } from './body.js'; // Kreis-Import: wird erst beim Zeichnen gebraucht
 
 export const MAX_GROUPS = 4;
 export const AXIS_ELEMENTS = {
   tropfen: 'Tropfen', blatt: 'Blatt', raute: 'Raute', punkt: 'Punkt', punkte: 'drei Punkte', halbmond: 'Halbmond',
-  bogen: 'Bogen', strich: 'Querstrich',
+  bogen: 'Bogen', strich: 'Querstrich', tribal: 'Tribal',
 };
+/** Elemente, die gewürfelt werden (Reihenfolge fest, sonst ändern sich alte Nummern). Tribal kommt am Ende dazu. */
+const ROLLED = ['tropfen', 'blatt', 'raute', 'punkt', 'punkte', 'halbmond', 'bogen', 'strich'];
 
 const CLEAR = 0.3;
 const SLACK = 0.1;
@@ -27,7 +31,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function axisVariant(rng) {
   const p = { groups: rng.pick([1, 2, 2, 3, 3, 4]) };
   for (let i = 1; i <= MAX_GROUPS; i++) {
-    const e = rng.pick(Object.keys(AXIS_ELEMENTS));
+    const e = rng.pick(ROLLED);
     Object.assign(p, {
       ['e' + i]: e,
       ['n' + i]: e === 'bogen' ? rng.int(1, 3) : rng.int(1, 5),
@@ -41,7 +45,21 @@ export function axisVariant(rng) {
       ['o' + i]: rng.pick(['none', 'none', 'punkte', 'tropfen', 'dorn']),
       ['a' + i]: +rng.range(2, 8).toFixed(1),
       ['g' + i]: +rng.range(3, 20).toFixed(1),
+      // Tribal (Mittellinie mit Dornen, senkrecht auf der Achse): feste Werte, gewürfelt wird erst unten
+      ['tn' + i]: 4, ['tl' + i]: 12, ['tw' + i]: 2, ['ta' + i]: 45, ['tc' + i]: 30, ['tv' + i]: 'oben', ['tp' + i]: 'none', ['td' + i]: 'none',
     });
+  }
+  // Am Ende gewürfelt, damit die Werte oben gleich bleiben: manche Gruppe wird ein Tribal-Ornament
+  for (let i = 1; i <= MAX_GROUPS; i++) {
+    const t = {
+      s: +rng.range(30, 80).toFixed(1), r: +rng.range(0.6, 1.4).toFixed(2), tn: rng.int(3, 8), tl: +rng.range(12, 35).toFixed(1),
+      tw: +rng.range(1.8, 4.5).toFixed(2), ta: Math.round(rng.range(25, 60)), tc: Math.round(rng.range(25, 80)),
+      tv: rng.pick(['oben', 'unten']), tp: rng.pick(['none', 'none', 'alle', 'wechsel']), td: rng.pick(['none', 'spitzen']),
+    };
+    if (rng.chance(0.2)) {
+      Object.assign(p, Object.fromEntries(Object.entries(t).map(([k, v]) => [k + i, v])));
+      Object.assign(p, { ['e' + i]: 'tribal', ['n' + i]: 1, ['t' + i]: 0, ['f' + i]: 1 });
+    }
   }
   return p;
 }
@@ -114,6 +132,27 @@ function element(kind, w, h) {
   }
 }
 
+/**
+ * Tribal senkrecht: Mittellinie der Länge h (dickste Stelle unten, wenn die Spitze nach oben zeigt), Dornen beidseitig.
+ * drawTribal (body.js) zeichnet auf einer geraden, senkrechten Leitkurve durch x = 0 nur eine Seite; die andere ist ihr
+ * Spiegelbild (sonst kürzt die Abstandsprüfung links und rechts verschieden). Die Dornen beider Seiten treffen sich nur
+ * in der Mittellinie.
+ * @returns {{ polys, dots: [][] }} Mittellinie und Dornen (berühren sich), Punkte als eigene Flächen
+ */
+function tribalElement(h, w1, up, p, i) {
+  const spine = makeSpine([[0, -h / 2], [0, -h / 6], [0, h / 6], [0, h / 2]]);
+  const f = drawTribal(spine, {
+    w1, peak: up ? 0.62 : 0.38, taper: 2, endA: 'spitz', endB: 'spitz', slant: 1,
+    thorns: p['tn' + i], thornLen: p['tl' + i], thornW: p['tw' + i], thornAngle: p['ta' + i], thornCurl: p['tc' + i],
+    thornSym: 'einseitig', thornDir: p['tv' + i] === 'unten' ? 'vor' : 'zurueck', loops: p['tp' + i], thornDots: p['td' + i],
+    dotD: clamp(w1 * 0.4, 0.8, 1.8), side: 'plus',
+  });
+  const mirror = (q) => q.map(([x, y]) => [-x, y]);
+  const [core, ...thorns] = f.polys;
+  const dots = f.dots.map(([x, y, r]) => circle(x, y, r));
+  return { polys: [core, ...thorns, ...thorns.map(mirror)], dots: [...dots, ...dots.map(mirror)] };
+}
+
 const box = (polys) => {
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const q of polys) for (const [x, y] of q) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
@@ -137,7 +176,7 @@ function boundary(poly, step = 0.2) {
  * @param {object} p Bausteine (axisVariant / cleanAxis)
  * @param {object} o { top, keep }: keep = { taken(x, y, d), inside(x, y) } für die rechte Seite (x ≥ 0) eines Paares;
  *   Elemente, die ihm näher als 0,3 mm kämen, entfallen.
- * @returns {{ polys, groups: { y0, y1 }[], height }}
+ * @returns {{ polys, strands, groups: { y0, y1 }[], height }} strands: die ersten Flächen (Tribal) dürfen sich berühren
  */
 export function drawAxis(p, { top = 0, keep = null } = {}) {
   const groups = [];
@@ -152,11 +191,20 @@ export function drawAxis(p, { top = 0, keep = null } = {}) {
     for (let j = 0; j < n; j++) {
       const size = s * lerp(1, f, n === 1 ? 0 : j / (n - 1));
       const up = p['u' + i] === 'oben' || (p['u' + i] === 'wechsel' && j % 2 === 0);
-      list.push({ kind: e, w: Math.max(MIN_W, size * r), h: Math.max(MIN_W, size), up });
+      if (e === 'tribal') list.push({ kind: e, h: Math.max(10, size), w1: Math.max(1.5, (size * r) / 12), up });
+      else list.push({ kind: e, w: Math.max(MIN_W, size * r), h: Math.max(MIN_W, size), up });
     }
     if (p['t' + i] > 0 && p['k' + i] !== 'oben') list.push(spike(false));
     const y0 = y;
     for (const it of list) {
+      if (it.kind === 'tribal') {
+        // eigene Richtung (dickste Stelle), nicht gespiegelt; Punkte stehen hinter den Spitzen
+        const t = tribalElement(it.h, it.w1, it.up, p, i);
+        const [, , b0, b1] = box([...t.polys, ...t.dots]);
+        items.push({ polys: move(t.polys, 0, y - b0), dots: move(t.dots, 0, y - b0), up: it.up, tribal: true, group: i });
+        y += b1 - b0 + d;
+        continue;
+      }
       const raw = element(it.kind, it.w, it.h);
       const flip = it.up ? 1 : -1;
       const [, , b0, b1] = box(move(raw, 0, 0, flip));
@@ -173,8 +221,12 @@ export function drawAxis(p, { top = 0, keep = null } = {}) {
   const blocked = (polys) => keep && polys.some((q) => boundary(q).some(([x, yy]) => keep.taken(Math.abs(x), yy, CLEAR + SLACK) || keep.inside(Math.abs(x), yy)));
   const placed = items.filter((it) => !blocked(it.polys));
   const ink = dotGrid(0.5);
-  const polys = [];
-  for (const it of placed) for (const q of it.polys) boundary(q).forEach(([x, yy]) => ink.add(x, yy)), polys.push(q);
+  // Tribal-Teile zuerst: sie berühren sich (Mittellinie und Dornen) und zählen als Stränge
+  const strands = placed.filter((it) => it.tribal).flatMap((it) => it.polys);
+  const polys = [...strands];
+  for (const it of placed) if (!it.tribal) polys.push(...it.polys);
+  for (const it of placed) if (it.tribal) for (const q of it.dots) if (!blocked([q])) polys.push(q);
+  for (const q of polys) boundary(q).forEach(([x, yy]) => ink.add(x, yy));
 
   // Seitliche Ausläufer an der breitesten Stelle jedes Elements, rechts gezeichnet und links gespiegelt
   const inside = (x, yy) => polys.some((q) => pointInPoly(x, yy, q));
@@ -189,7 +241,7 @@ export function drawAxis(p, { top = 0, keep = null } = {}) {
   };
   for (const it of placed) {
     const o = p['o' + it.group];
-    if (it.spike || o === 'none') continue;
+    if (it.spike || it.tribal || o === 'none') continue;
     const a = Math.max(1, p['a' + it.group]);
     let [hx, hy] = [-Infinity, 0];
     for (const q of it.polys) for (const [x, yy] of q) if (x > hx) [hx, hy] = [x, yy];
@@ -216,5 +268,5 @@ export function drawAxis(p, { top = 0, keep = null } = {}) {
       tryAdd([taperStroke(pts, (u) => root * (1 - u), ['rund', 'spitz'])]);
     }
   }
-  return { polys, groups, height };
+  return { polys, strands: strands.length, groups, height };
 }

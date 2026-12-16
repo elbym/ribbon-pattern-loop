@@ -566,17 +566,25 @@ const bodyParts = () => body.parts || cleanBody(bodyLookVariant(body.look, body.
 function drawBodyKit() {
   const parts = bodyParts();
   const axis = body.look === 'achse';
-  refill($('kKit'), controls(bodyPartsFor(axis ? parts.groups : parts.count, body.look), parts, (k, v, done) => {
-    step(() => (body.parts = { ...bodyParts(), [k]: v }), done);
-    if ((k === 'count' || k === 'groups') && done) drawBodyKit();
+  refill($('kKit'), controls(axis ? axisPartsFor(parts) : bodyPartsFor(parts.count, body.look), parts, (k, v, done) => {
+    step(() => (body.parts = axis ? axisSet(bodyParts(), k, v) : { ...bodyParts(), [k]: v }), done);
+    if ((k === 'count' || k === 'groups' || (axis && /^e\d$/.test(k))) && done) drawBodyKit();
   }, 'kp'));
+}
+/** Baustein einer Achse ändern. Wird eine Gruppe zum Tribal, passen Größe und Anzahl der kleinen Elemente nicht: Startwerte. */
+function axisSet(parts, k, v) {
+  const out = { ...parts, [k]: v };
+  const i = k.slice(1);
+  if (/^e\d$/.test(k) && v === 'tribal' && parts[k] !== 'tribal')
+    Object.assign(out, { ['n' + i]: 1, ['s' + i]: Math.max(50, parts['s' + i]), ['r' + i]: 1, ['f' + i]: 1, ['t' + i]: 0, ['tn' + i]: Math.max(4, parts['tn' + i]), ['tl' + i]: Math.max(20, parts['tl' + i]), ['tw' + i]: Math.max(3, parts['tw' + i]) });
+  return out;
 }
 // „Mitte dazu“: Achse mit eigener Nummer und eigenen Bausteinen
 function drawMidKit() {
   const parts = midParts();
-  refill($('kMidKit'), controls(axisPartsFor(parts.groups), parts, (k, v, done) => {
-    step(() => (body.midParts = { ...midParts(), [k]: v }), done);
-    if (k === 'groups' && done) drawMidKit();
+  refill($('kMidKit'), controls(axisPartsFor(parts), parts, (k, v, done) => {
+    step(() => (body.midParts = axisSet(midParts(), k, v)), done);
+    if ((k === 'groups' || /^e\d$/.test(k)) && done) drawMidKit();
   }, 'km'));
 }
 $('kMid').addEventListener('change', (e) => {

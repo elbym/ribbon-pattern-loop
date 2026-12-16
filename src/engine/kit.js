@@ -407,7 +407,7 @@ export const AXIS_PARTS = {
     Array.from({ length: MAX_GROUPS }, (_, k) => k + 1).flatMap((i) => [
       ['e' + i, pick(`Gruppe ${i}: Element`, AXIS_ELEMENTS)],
       ['n' + i, num(`Gruppe ${i}: Anzahl`, 1, 8, 1, 1)],
-      ['s' + i, num(`Gruppe ${i}: Größe in mm`, 1.5, 40, 0.1, 6)],
+      ['s' + i, num(`Gruppe ${i}: Größe in mm`, 1.5, 120, 0.1, 6)],
       ['r' + i, num(`Gruppe ${i}: Breite (× Größe)`, 0.3, 3, 0.01, 0.7)],
       ['f' + i, num(`Gruppe ${i}: Größe am Ende (× Anfang)`, 0.3, 2, 0.01, 1)],
       ['u' + i, pick(`Gruppe ${i}: Spitze zeigt`, { oben: 'nach oben', unten: 'nach unten', wechsel: 'im Wechsel' })],
@@ -417,13 +417,43 @@ export const AXIS_PARTS = {
       ['o' + i, pick(`Gruppe ${i}: seitliche Ausläufer`, { none: 'keine', punkte: 'Punkte', tropfen: 'Tropfen', dorn: 'Dornen' })],
       ['a' + i, num(`Gruppe ${i}: Länge der Ausläufer in mm`, 1, 25, 0.1, 4)],
       ['g' + i, num(`Gruppe ${i}: Lücke darunter in mm`, 0.6, 120, 0.1, 10)],
+      ['tn' + i, num(`Gruppe ${i}: Dornen je Seite`, 0, 16, 1, 4)],
+      ['tl' + i, num(`Gruppe ${i}: Länge der Dornen in mm`, 3, 60, 0.1, 12)],
+      ['tw' + i, num(`Gruppe ${i}: Breite der Dornen in mm`, 0.4, 6, 0.05, 2)],
+      ['ta' + i, num(`Gruppe ${i}: Winkel der Dornen in Grad`, 10, 85, 1, 45)],
+      ['tc' + i, num(`Gruppe ${i}: Krümmung der Dornen in Grad`, -90, 150, 1, 30)],
+      ['tv' + i, pick(`Gruppe ${i}: Dornen zeigen`, { oben: 'nach oben', unten: 'nach unten' })],
+      ['tp' + i, pick(`Gruppe ${i}: Schlaufen`, { none: 'keine', alle: 'alle Dornen', wechsel: 'jeder zweite' })],
+      ['td' + i, pick(`Gruppe ${i}: Punkte an den Dornen`, { none: 'keine', spitzen: 'hinter den Spitzen' })],
     ])
   ),
 };
 export const cleanAxis = (raw) => cleanAll(AXIS_PARTS, raw);
-/** Regler der vorhandenen Gruppen; die Lücke unter der letzten Gruppe gibt es nicht. */
-export const axisPartsFor = (groups) =>
-  Object.fromEntries(Object.entries(AXIS_PARTS).filter(([k]) => k === 'groups' || (+k.slice(1) <= groups && k !== 'g' + groups)));
+const TRIBAL_ONLY = ['tn', 'tl', 'tw', 'ta', 'tc', 'tv', 'tp', 'td'];
+const NOT_TRIBAL = ['o', 'a']; // seitliche Ausläufer
+const TRIBAL_AXIS_LABELS = { s: 'Länge in mm', r: 'Breite der Mittellinie (× Länge / 12)', n: 'Anzahl' };
+/**
+ * Regler der vorhandenen Gruppen (parts: Bausteine oder Anzahl der Gruppen); die Lücke unter der letzten Gruppe gibt es
+ * nicht. Tribal-Regler nur bei Gruppen mit Element Tribal, Ausläufer nur bei den anderen.
+ */
+export function axisPartsFor(parts) {
+  const groups = typeof parts === 'number' ? parts : parts.groups;
+  const out = {};
+  for (const [k, d] of Object.entries(AXIS_PARTS)) {
+    if (k === 'groups') {
+      out[k] = d;
+      continue;
+    }
+    const [, pre, num] = k.match(/^([a-z]+)(\d+)$/);
+    const i = +num;
+    const tribal = typeof parts === 'object' && parts['e' + i] === 'tribal';
+    if (i > groups || k === 'g' + groups) continue;
+    if (TRIBAL_ONLY.includes(pre) && !tribal) continue;
+    if (NOT_TRIBAL.includes(pre) && tribal) continue;
+    out[k] = tribal && TRIBAL_AXIS_LABELS[pre] ? { ...d, label: `Gruppe ${i}: ${TRIBAL_AXIS_LABELS[pre]}` } : d;
+  }
+  return out;
+}
 /**
  * Muster für den Look „Band“ (aus dem Reiter Band übernommen, steht im Link als kband). opts = Bitmaske wie o= im Link,
  * tile = Kachelbreite in mm. Gibt null zurück, wenn das Muster unbrauchbar ist.

@@ -285,6 +285,12 @@ function islands(shapes, tag) {
         }
         // Eingeschlossene Haut (Schlaufen, Zwickel zwischen Formen) muss einen Kreis von 0,8 mm fassen, sonst läuft sie zu
         if (look === 'tribal' || look === 'achse') islands(shapes, tag);
+        // Achse: links = rechts (jede Fläche hat ein Spiegelbild, auch beim Tribal)
+        if (look === 'achse') {
+          const mid = (q) => q.reduce(([a, b], [x, y]) => [a + x / q.length, b + y / q.length], [0, 0]);
+          const cs = r.shapes.map(mid);
+          for (const [x, y] of cs) assert.ok(cs.some(([u, w]) => Math.abs(u + x) < 0.01 && Math.abs(w - y) < 0.01), `${tag}: nicht spiegelgleich`);
+        }
         // Inhalt jeder Form liegt in keiner anderen (ganz eingeschlossene Formen hätten keinen nahen Rand)
         for (const [i, A] of shapes.entries()) if (!A.strand) for (const B of shapes) if (B.poly && B !== A) assert.ok(!pointInPoly(...A.pts[0], B.poly), `${tag}: Form ${i} liegt in einer anderen`);
       }
@@ -354,10 +360,12 @@ function islands(shapes, tag) {
     }
     return out;
   };
+  // Tribal senkrecht als Mitte (Brust über Bauch), mit Schlaufen und Punkten
+  const TRIBAL_MID = cleanBody({ ...bodyLookVariant('achse', 1), groups: 2, e1: 'tribal', n1: 1, s1: 70, r1: 1, t1: 0, u1: 'oben', tn1: 6, tl1: 28, tw1: 3.5, ta1: 40, tc1: 50, tp1: 'wechsel', td1: 'spitzen', g1: 8, e2: 'tropfen' }, 'achse');
   for (const look of Object.keys(BODY_LOOKS).filter((l) => l !== 'achse'))
     for (const [key, pr] of Object.entries(SPINE_PRESETS))
-      for (const [seed, y] of [[1, 0], [2, -40], [3, 30], [4, 80]]) {
-        const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25, mid: { seed: seed + 10, y } });
+      for (const [seed, y, parts] of [[1, 0], [2, -40], [3, 30], [4, 80], [5, -60, TRIBAL_MID], [6, 10, TRIBAL_MID]]) {
+        const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25, mid: { seed: seed + 10, y, parts } });
         const tag = `Mitte ${look}/${key}/${seed}`;
         assert.ok(!/NaN|Infinity/.test(r.svg) && r.halves.length === 2, `${tag}: kaputt`);
         const cells = new Map();

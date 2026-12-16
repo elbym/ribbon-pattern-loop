@@ -266,6 +266,13 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   zeigt nur vorhandene Gruppen. Elemente einer Gruppe stehen im Abstand `d` übereinander (senkrechter Abstand = kleinster
   Abstand); Spitzen sind schmale Tropfen über/unter der Gruppe; Ausläufer (rechts gezeichnet, links gespiegelt) nur, wo
   das Punktraster 0,3 mm frei meldet. Ergebnis `axis.groups` (y0/y1 je Gruppe) für die Anfasser.
+- Element „Tribal“ der Achse (`tribalElement`): `drawTribal` aus body.js auf einer senkrechten, geraden Leitkurve, nur
+  eine Seite (`thornSym: 'einseitig'`), die andere gespiegelt (sonst kürzt die Abstandsprüfung beide Seiten verschieden).
+  Felder `tn tl tw ta tc tv tp td` + Nummer; `s` = Länge, `r` = Breite der Mittellinie (× Länge / 12). Tribal-Teile stehen
+  vorn in `polys` und zählen als Stränge (`strands`). Gewürfelt wird Tribal **am Ende** von `axisVariant` (eigene Schleife,
+  `ROLLED` = feste Liste der übrigen Elemente), damit die übrigen Werte gleich bleiben. axis.js ↔ body.js importieren sich
+  gegenseitig (geht, weil `drawTribal` erst beim Zeichnen gebraucht wird). `axisPartsFor(parts)` zeigt Tribal-Regler nur bei
+  Tribal-Gruppen; `axisSet` (main.js) setzt beim Umschalten auf Tribal passende Startwerte.
 - „Mitte dazu“ (jeder Paar-Look, nicht bei „nur eine Seite“): `renderBody({ …, mid: { seed, parts, y } })` → `addMid`.
   Das Paar liefert seine rechte Fläche als `area` (Band: beschnittener Ausschnitt und Enden); Achsen-Elemente, die ihr
   näher als 0,3 mm kommen, entfallen. y = Versatz zur Mitte der Zeichnung. Druckhälften bekommen je die an der Achse

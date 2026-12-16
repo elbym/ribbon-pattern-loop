@@ -59,8 +59,10 @@ const repeatsFor = (mm) => Math.max(3, Math.min(40, Math.round((state.repeats * 
 const skin = createSkin({
   onView(on) {
     $('preview').hidden = on;
-    $('tap').textContent = on ? '· Band ziehen zum Verschieben, mit zwei Fingern oder + vergrößern' : '· Antippen zum Zoomen';
+    const what = mode === 'koerper' ? 'Form' : 'Band';
+    $('tap').textContent = on ? `· ${what} ziehen zum Verschieben, mit zwei Fingern oder + vergrößern` : '· Antippen zum Zoomen';
   },
+  formFor: () => current.svg,
   bandFor: (mm) => makeBand(mm, repeatsFor(mm)),
   setLength(mm) {
     state.repeats = repeatsFor(mm);
@@ -86,7 +88,7 @@ function showMode() {
   $('bodyHint').hidden = mode !== 'koerper';
   $('preview').classList.toggle('tall', mode !== 'band');
   $('preview').classList.remove('zoom');
-  skin.show(mode === 'band');
+  skin.show(mode === 'band' ? 'band' : mode === 'koerper' ? 'body' : null);
 }
 tabs.forEach((t, i) => {
   t.addEventListener('click', () => {
@@ -746,6 +748,7 @@ function updateLily() {
 
 function updateBody() {
   current = renderBody({ ...bodyInput({ ...body, parts: bodyParts() }), quick: dragging });
+  skin.redraw();
   const axis = body.look === 'achse';
   $('kTake').hidden = body.look !== 'band';
   $('kCurve').hidden = axis;

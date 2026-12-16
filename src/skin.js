@@ -1,4 +1,7 @@
 // Vorschau auf der Haut: legt das gerade Band auf ein Foto (feste Bilder oder eigenes). Geometrie: engine/limb.js.
+// Reiter „Körper“: die Körperform flach aufs Foto (Bauch, Hüfte und Rücken sind eher flach als zylindrisch). Zwei Punkte auf
+// einer bekannten Strecke (z. B. Taille links und rechts) geben Maßstab und Drehung; die Mittelachse der Form liegt in ihrer
+// Mitte und lässt sich durch Ziehen am Foto verschieben (Versatz `off` in mm).
 // Eigene Fotos bleiben im Browser: kein Hochladen, kein Speichern. Gemerkt werden nur Punkte und Regler je Foto
 // (localStorage `bandmuster.haut`), bei eigenen Fotos unter einem Fingerabdruck der Pixel.
 import { limb } from './engine/index.js';
@@ -17,14 +20,20 @@ const PLACES = {
   unterarm: { label: 'Unterarm', src: unterarm, girth: 250, tilt: 10, points: [[355, 257], [476, 202], [387, 336], [508, 276]] },
   wade: { label: 'Wade', src: wade, girth: 370, tilt: 10, points: [[159, 347], [333, 292], [199, 467], [373, 412]] },
 };
+// Körperformen: points = [links, rechts] einer bekannten Strecke (span mm). Fotos fürs Bauch und Hüfte folgen
+// (docs/plan-huefte-bauch.md); bis dahin nur eigene Fotos.
+const BODY_PLACES = {};
 const HANDLES = ['Linker Rand oben', 'Rechter Rand oben', 'Linker Rand unten', 'Rechter Rand unten'];
+const BODY_HANDLES = ['Linker Punkt der Messstrecke', 'Rechter Punkt der Messstrecke'];
+const BODY_OWN = [[0.3, 0.45], [0.7, 0.45]];
+const SPAN = 300; // Vorgabe: Breite der Taille von vorn in mm
 const GLOSS = 70; // Vorgabe für den Regler „Glanz“ in %
 const MAX = 1600; // größte Kantenlänge eigener Fotos in Bildpunkten
 const OWN = [[0.3, 0.4], [0.7, 0.4], [0.3, 0.65], [0.7, 0.65]]; // Startpunkte auf eigenen Fotos (relativ)
 
 const STORE = 'bandmuster.haut';
 const KEEP = 20; // so viele eigene Fotos merken
-const SAVED = ['girth', 'tilt', 'turn', 'gloss'];
+const SAVED = ['girth', 'tilt', 'turn', 'gloss', 'span', 'angle', 'off'];
 const loadAll = () => {
   try {
     return JSON.parse(localStorage.getItem(STORE) || '{}') || {};
@@ -32,20 +41,22 @@ const loadAll = () => {
     return {};
   }
 };
-/** Gemerkte Einstellung prüfen; Punkte relativ zur Bildgröße (0…1). */
-function stored(id) {
+/** Gemerkte Einstellung prüfen; Punkte relativ zur Bildgröße (0…1), n = Anzahl der Punkte. */
+function stored(id, n) {
   const e = loadAll()[id];
-  const ok = e && Array.isArray(e.points) && e.points.length === 4 && e.points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+  const pair = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v));
+  const ok = e && Array.isArray(e.points) && e.points.length === n && e.points.every((p) => pair(p) && p.every((v) => v >= 0 && v <= 1));
   if (!ok) return null;
   const out = { points: e.points };
   for (const k of SAVED) if (Number.isFinite(e[k])) out[k] = e[k];
+  if (pair(e.off) && e.off.every((v) => Math.abs(v) <= 2000)) out.off = e.off;
   return out;
 }
 function store(id, entry) {
   const all = loadAll();
   delete all[id]; // neu hinten anstellen: älteste eigene Fotos fallen zuerst heraus
   if (entry) all[id] = { ...entry, t: Date.now() };
-  const own = Object.keys(all).filter((k) => k.startsWith('foto:'));
+  const own = Object.keys(all).filter((k) => k.includes('foto:'));
   for (const k of own.slice(0, Math.max(0, own.length - KEEP))) delete all[k];
   try {
     localStorage.setItem(STORE, JSON.stringify(all));
@@ -109,17 +120,22 @@ function glossMap(image, [a1, a2, b1, b2]) {
 }
 
 /**
- * @param {{ onView: (on: boolean) => void, bandFor: (mm: number) => object, setLength: (mm: number) => void }} cb
- *   bandFor liefert das GERADE Band für einen Umfang, mit unveränderter Größe der Motive in mm
- * @returns {{ update: (length: number) => void, show: (on: boolean) => void }}  length = eingestellte Bandlänge
+ * @param {{ onView: (on: boolean) => void, bandFor: (mm: number) => object, setLength: (mm: number) => void, formFor: () => string }} cb
+ *   bandFor liefert das GERADE Band für einen Umfang, mit unveränderter Größe der Motive in mm; formFor das SVG der Körperform
+ * @returns {{ update: (length: number) => void, redraw: () => void, show: (kind: 'band' | 'body' | null) => void }}
+ *   length = eingestellte Bandlänge
  */
-export function createSkin({ onView, bandFor, setLength }) {
+export function createSkin({ onView, bandFor, setLength, formFor }) {
   const canvas = $('skinCanvas');
   const ctx = canvas.getContext('2d');
   const layer = document.createElement('canvas'); // nur das Band, wird danach mit dem Foto multipliziert
-  const views = {}; // je Ansicht: { girth, image, points, tilt, turn }
+  const all = { band: {}, body: {} }; // je Art und Ansicht: { girth, image, points, tilt, turn } bzw. { span, angle, off, … }
+  let kind = 'band'; //  'band' (Zylinder) oder 'body' (flach)
+  let views = all.band;
   let view = null; // null = flaches Muster
-  let enabled = true; // false im Reiter „Einzelfeder“
+  let enabled = true; // false im Reiter „Einzelfeder“ und „Lilie“
+  const cur = { band: null, body: null }; // zuletzt gewählte Ansicht je Art (bleibt beim Wechsel der Reiter)
+  let formTile = null; // gerasterte Körperform: { svg, width, canvas, vb }
   let length = 0; // eingestellte Bandlänge; gezeichnet wird für view.girth
   let band = null;
   let fresh = false; // band passt noch zu Muster und Umfang
@@ -163,6 +179,7 @@ export function createSkin({ onView, bandFor, setLength }) {
 
   function draw() {
     if (!on()) return;
+    if (kind === 'body') return drawFormView();
     if (!fresh) band = bandFor(view.girth);
     fresh = true;
     const { image, points, tilt, turn } = view;
@@ -179,27 +196,100 @@ export function createSkin({ onView, bandFor, setLength }) {
     ctx.drawImage(image, 0, 0);
     if (tile?.canvas) {
       drawBand(map, turn);
-      // Glanz liegt über der Farbe: dort das Band abschwächen, damit das Foto durchscheint
-      if (view.gloss) {
-        view.glossMap ||= glossMap(image, points);
-        const g = layer.getContext('2d');
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'destination-out';
-        g.globalAlpha = view.gloss / 100;
-        g.drawImage(view.glossMap, 0, 0);
-        g.globalCompositeOperation = 'source-over';
-        g.globalAlpha = 1;
-      }
-      // Multiplizieren und leicht abschwächen: Licht und Schatten der Haut bleiben sichtbar
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.globalAlpha = 0.86;
-      ctx.drawImage(layer, 0, 0);
+      onSkin(points);
     }
+    placeHandles();
+  }
+
+  /** Ebene `layer` (schwarz auf durchsichtig) aufs Foto: Glanz abziehen, dann multiplizieren. quad = Hautfläche für den Glanz. */
+  function onSkin(quad) {
+    const { image } = view;
+    // Glanz liegt über der Farbe: dort das Band abschwächen, damit das Foto durchscheint
+    if (view.gloss) {
+      view.glossMap ||= glossMap(image, quad);
+      const g = layer.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'destination-out';
+      g.globalAlpha = view.gloss / 100;
+      g.drawImage(view.glossMap, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+    }
+    // Multiplizieren und leicht abschwächen: Licht und Schatten der Haut bleiben sichtbar
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.86;
+    ctx.drawImage(layer, 0, 0);
+  }
+  function placeHandles() {
+    const { image, points } = view;
     for (const [i, p] of points.entries()) {
       const s = $('skinHandles').children[i].style;
       s.left = `${(p[0] / image.width) * 100}%`;
       s.top = `${(p[1] / image.height) * 100}%`;
     }
+  }
+
+  // --- Körperform flach -----------------------------------------------------------
+  /** Lage der Form im Foto: Bildpunkte je mm, Drehung, Mittelachse (Punkt x = 0, y = 0 der Form). */
+  function formFrame() {
+    const [a, b] = view.points;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const k = d / view.span;
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + (view.angle * Math.PI) / 180;
+    const [c, s] = [Math.cos(ang), Math.sin(ang)];
+    const o = [(a[0] + b[0]) / 2 + k * (c * view.off[0] - s * view.off[1]), (a[1] + b[1]) / 2 + k * (s * view.off[0] + c * view.off[1])];
+    return { k, c, s, o, d };
+  }
+  /** Hautfläche um die Messstrecke (für die Glanzkarte). */
+  function formQuad() {
+    const [a, b] = view.points;
+    const [nx, ny] = [-(b[1] - a[1]) * 0.3, (b[0] - a[0]) * 0.3];
+    return [[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]];
+  }
+  async function rasterForm(svg, width) {
+    busy = true;
+    try {
+      const vb = svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).slice(1).map(Number);
+      const height = Math.max(1, Math.round((width * vb[3]) / vb[2]));
+      const img = new Image();
+      img.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/ width="[^"]+mm" height="[^"]+mm"/, ` width="${width}" height="${height}"`));
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = height;
+      c.getContext('2d').drawImage(img, 0, 0, width, height);
+      formTile = { svg, width, canvas: c, vb };
+    } catch {
+      formTile = { svg, width, canvas: null, vb: [0, 0, 1, 1] };
+    }
+    busy = false;
+    schedule();
+  }
+  function drawFormView() {
+    const { image } = view;
+    if (canvas.width !== image.width || canvas.height !== image.height) {
+      canvas.width = layer.width = image.width;
+      canvas.height = layer.height = image.height;
+    }
+    const svg = formFor();
+    const f = formFrame();
+    const vb = svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).slice(1).map(Number);
+    const width = Math.round(Math.min(4096, Math.max(200, f.k * vb[2])));
+    if (!busy && (formTile?.svg !== svg || width / formTile.width > 1.3 || width / formTile.width < 0.6)) rasterForm(svg, width);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(image, 0, 0);
+    if (formTile?.canvas) {
+      const g = layer.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, layer.width, layer.height);
+      g.imageSmoothingQuality = 'high';
+      g.setTransform(f.k * f.c, f.k * f.s, -f.k * f.s, f.k * f.c, f.o[0], f.o[1]);
+      const [x, y, w, h] = formTile.vb;
+      g.drawImage(formTile.canvas, x, y, w, h);
+      onSkin(formQuad());
+    }
+    placeHandles();
   }
 
   /** Schmale Längsstreifen: jeder ist fast gerade, deshalb reicht je Streifen eine affine Abbildung. */
@@ -229,6 +319,7 @@ export function createSkin({ onView, bandFor, setLength }) {
   function select(key) {
     if (!view || !key || views[key] !== view) resetZoom();
     view = key ? views[key] : null;
+    cur[kind] = view ? key : null;
     for (const c of $('skinViews').children) {
       c.classList.toggle('on', c.dataset.view === (key || ''));
       c.setAttribute('aria-pressed', c.dataset.view === (key || ''));
@@ -239,7 +330,9 @@ export function createSkin({ onView, bandFor, setLength }) {
       $('skinTurn').value = view.turn;
       $('skinTilt').value = view.tilt;
       $('skinGloss').value = view.gloss;
-      $('skinPoints').checked = key === 'eigen';
+      $('skinSpan').value = view.span;
+      $('skinAngle').value = view.angle;
+      $('skinPoints').checked = key === 'eigen' || kind === 'body';
       $('skinReset').hidden = !view.saved;
     }
     sync();
@@ -255,11 +348,22 @@ export function createSkin({ onView, bandFor, setLength }) {
     $('skinTurnOut').textContent = `${view.turn}°`;
     $('skinTiltOut').textContent = `${view.tilt} %`;
     $('skinGlossOut').textContent = `${view.gloss} %`;
+    $('skinAngleOut').textContent = `${view.angle}°`;
+    for (const id of ['skinGirthRow', 'skinTurnRow', 'skinTiltRow']) $(id).hidden = kind === 'body';
+    for (const id of ['skinSpanRow', 'skinAngleRow']) $(id).hidden = kind !== 'body';
     hint();
     schedule();
   }
 
   function hint() {
+    if (kind === 'body') {
+      $('skinFit').hidden = true;
+      $('skinHint').textContent =
+        'Flache Näherung: Wölbung und Perspektive werden nicht abgebildet. Die zwei Punkte auf eine Strecke legen, deren Länge du kennst ' +
+        '(z. B. die Taille links und rechts), und die Länge eintragen; die Mittelachse der Form liegt in ihrer Mitte. ' +
+        'Das Foto ziehen, um die Form zu verschieben.' + (view === views.eigen ? ' Dein Foto bleibt auf diesem Gerät.' : '');
+      return;
+    }
     const { girth } = view;
     const off = Math.abs(length - girth) >= 1;
     $('skinHint').textContent =
@@ -275,7 +379,7 @@ export function createSkin({ onView, bandFor, setLength }) {
     wanted = key;
     $('skinError').textContent = '';
     if (key && !views[key]) {
-      const P = PLACES[key];
+      const P = places()[key];
       const image = new Image();
       image.src = P.src;
       try {
@@ -284,7 +388,7 @@ export function createSkin({ onView, bandFor, setLength }) {
         $('skinError').textContent = 'Das Bild konnte nicht geladen werden.';
         return;
       }
-      views[key] = withStored({ ...P, id: key, image, points: P.points.map((p) => [...p]), turn: 0, gloss: GLOSS });
+      views[key] = withStored({ ...defaults(), ...P, id: kind === 'body' ? 'koerper:' + key : key, image, points: P.points.map((p) => [...p]), turn: 0, gloss: GLOSS });
     }
     if (wanted === key) select(key);
   }
@@ -301,7 +405,10 @@ export function createSkin({ onView, bandFor, setLength }) {
       image.getContext('2d').drawImage(bmp, 0, 0, image.width, image.height);
       bmp.close();
       const at = (x, y) => [x * image.width, y * image.height];
-      views.eigen = withStored({ id: fingerprint(image), girth: views.eigen?.girth ?? length, image, tilt: 10, turn: 0, gloss: GLOSS, points: OWN.map(([x, y]) => at(x, y)) });
+      const id = fingerprint(image);
+      views.eigen = withStored(kind === 'body'
+        ? { ...defaults(), id: 'koerper:' + id, span: views.eigen?.span ?? SPAN, image, points: BODY_OWN.map(([x, y]) => at(x, y)) }
+        : { ...defaults(), id, girth: views.eigen?.girth ?? length, image, points: OWN.map(([x, y]) => at(x, y)) });
       if (wanted === 'eigen') select('eigen');
     } catch {
       $('skinError').textContent = 'Dieses Foto kann der Browser nicht öffnen. Bitte als JPG oder PNG versuchen.';
@@ -310,8 +417,8 @@ export function createSkin({ onView, bandFor, setLength }) {
 
   /** Übernimmt gemerkte Punkte und Regler; `defaults` hält die Ausgangswerte für „Zurücksetzen“. */
   function withStored(v) {
-    v.defaults = { points: v.points.map((p) => [...p]), ...Object.fromEntries(SAVED.map((k) => [k, v[k]])) };
-    const e = stored(v.id);
+    v.defaults = { points: v.points.map((p) => [...p]), ...Object.fromEntries(SAVED.map((k) => [k, structuredClone(v[k])])) };
+    const e = stored(v.id, v.points.length);
     if (!e) return v;
     const { width: w, height: h } = v.image;
     return { ...v, ...e, points: e.points.map(([x, y]) => [x * w, y * h]), saved: true };
@@ -326,10 +433,13 @@ export function createSkin({ onView, bandFor, setLength }) {
   }
   $('skinReset').addEventListener('click', () => {
     store(view.id, null);
-    Object.assign(view, { ...view.defaults, points: view.defaults.points.map((p) => [...p]), saved: false, glossMap: null });
+    Object.assign(view, { ...structuredClone(view.defaults), saved: false, glossMap: null });
     select(Object.keys(views).find((k) => views[k] === view));
   });
 
+  const places = () => (kind === 'body' ? BODY_PLACES : PLACES);
+  /** Startwerte aller Regler (beide Arten), damit „Zurücksetzen“ und Speichern alles kennen. */
+  const defaults = () => ({ tilt: 10, turn: 0, gloss: GLOSS, girth: length, span: SPAN, angle: 0, off: [0, 0] });
   const chip = (key, label, click) => {
     const b = document.createElement('button');
     b.className = 'chip';
@@ -339,10 +449,16 @@ export function createSkin({ onView, bandFor, setLength }) {
     b.addEventListener('click', click);
     $('skinViews').append(b);
   };
-  chip('', 'Muster', () => open(null));
-  // Erneutes Antippen wählt ein anderes Foto
-  chip('eigen', 'Eigenes Foto …', () => (views.eigen && view !== views.eigen ? open('eigen') : $('skinFile').click()));
-  for (const [key, P] of Object.entries(PLACES)) chip(key, P.label, () => open(key));
+  /** Ansichten und Anfasser für die gewählte Art (Band: vier Punkte, Körperform: zwei). */
+  function build() {
+    $('skinViews').replaceChildren();
+    chip('', kind === 'body' ? 'Form' : 'Muster', () => open(null));
+    // Erneutes Antippen wählt ein anderes Foto
+    chip('eigen', 'Eigenes Foto …', () => (views.eigen && view !== views.eigen ? open('eigen') : $('skinFile').click()));
+    for (const [key, P] of Object.entries(places())) chip(key, P.label, () => open(key));
+    $('skinHandles').replaceChildren();
+    (kind === 'body' ? BODY_HANDLES : HANDLES).forEach((label, i) => handle(label, i));
+  }
   $('skinFile').addEventListener('change', (e) => {
     if (e.target.files[0]) openFile(e.target.files[0]);
     e.target.value = ''; // dasselbe Foto darf noch einmal gewählt werden
@@ -365,6 +481,18 @@ export function createSkin({ onView, bandFor, setLength }) {
   });
   $('skinPoints').addEventListener('change', sync);
   $('skinFit').addEventListener('click', () => setLength(view.girth));
+  $('skinSpan').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if (!(v >= 20 && v <= 1000)) return;
+    view.span = v;
+    remember();
+    sync();
+  });
+  $('skinAngle').addEventListener('input', (e) => {
+    view.angle = Number(e.target.value);
+    remember();
+    sync();
+  });
 
   /** Verschiebt die Punkte gemeinsam und stoppt am Bildrand, ohne die Form zu verzerren. */
   const move = (pts, dx, dy) => {
@@ -405,8 +533,33 @@ export function createSkin({ onView, bandFor, setLength }) {
       last = null;
     });
   }
-  draggable(canvas, () => view.points);
-  HANDLES.forEach((label, i) => {
+  // Körperform: Ziehen am Foto verschiebt nur die Form (Versatz in mm), die Messstrecke bleibt liegen
+  canvas.addEventListener('pointerdown', (e) => {
+    if (kind !== 'body' || e.button) return;
+    let last = [e.clientX, e.clientY];
+    canvas.setPointerCapture(e.pointerId);
+    const moveForm = (ev) => {
+      if (zoom.pinching) return;
+      const px = view.image.width / canvas.getBoundingClientRect().width;
+      const f = formFrame();
+      const [dx, dy] = [((ev.clientX - last[0]) * px) / f.k, ((ev.clientY - last[1]) * px) / f.k];
+      // Bildrichtung in Richtung der Form drehen
+      view.off = [view.off[0] + f.c * dx + f.s * dy, view.off[1] - f.s * dx + f.c * dy];
+      last = [ev.clientX, ev.clientY];
+      schedule();
+    };
+    const up = () => {
+      canvas.removeEventListener('pointermove', moveForm);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', up);
+      remember();
+    };
+    canvas.addEventListener('pointermove', moveForm);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+  });
+  draggable(canvas, () => (kind === 'body' ? [] : view.points));
+  function handle(label, i) {
     const b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('aria-label', `${label}, mit Pfeiltasten verschieben`);
@@ -420,7 +573,7 @@ export function createSkin({ onView, bandFor, setLength }) {
       relight();
     });
     $('skinHandles').append(b);
-  });
+  }
 
   // --- Ausschnitt vergrößern ---------------------------------------------------------
   // CSS-Transform auf .skinbox (Foto + Anfasser). Ziehen rechnet über getBoundingClientRect und bleibt deshalb richtig.
@@ -511,6 +664,7 @@ export function createSkin({ onView, bandFor, setLength }) {
   );
   addEventListener('resize', resetZoom);
 
+  build();
   select(null);
   return {
     update(mm) {
@@ -518,8 +672,19 @@ export function createSkin({ onView, bandFor, setLength }) {
       fresh = false;
       if (on()) sync();
     },
-    show(v) {
-      enabled = v;
+    /** Körperform hat sich geändert: neu zeichnen. */
+    redraw() {
+      if (on() && kind === 'body') schedule();
+    },
+    show(k) {
+      enabled = !!k;
+      if (k && k !== kind) {
+        kind = k;
+        views = all[k];
+        view = null;
+        build();
+        select(cur[k]);
+      }
       sync();
     },
   };

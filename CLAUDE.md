@@ -182,6 +182,11 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   Schlüssel aus `PLACES`, eigene unter einem Fingerabdruck aus 16 × 16 Pixeln (`foto:…`, höchstens 20). Gespeichert wird nur nach
   einer Änderung (`remember()`), „Punkte und Regler zurücksetzen“ löscht den Eintrag. Geänderte Vorgaben in `PLACES` sieht nur,
   wer für diese Stelle nichts gemerkt hat.
+- Reiter „Körper“ (`show('body')`): Körperform **flach** aufs Foto (`drawFormView`). Zwei Punkte = bekannte Strecke (`span`
+  mm, z. B. Taille) → Maßstab und Drehung; Mittelachse der Form in ihrer Mitte plus Versatz `off` (mm, Ziehen am Foto),
+  `angle` dreht die Form zusätzlich. Die Form ist `current.svg` (gerastert als `formTile`), `skin.redraw()` nach jeder
+  Änderung. Ansichten und Fotos je Art getrennt (`all.band` / `all.body`, gemerkt unter `koerper:…`). Feste Fotos in
+  `BODY_PLACES` (noch leer, Fotos laut Plan fehlen: Eintrag mit `src`, `label`, `points` [links, rechts], `span`).
 - Eigene Fotos nie speichern oder in den Link schreiben. Neue Stelle: Bild nach `src/photos/`, Eintrag in `PLACES`.
   Nur Ausschnitte ohne Gesicht und Logo, Quelle ins README und in den „Über“-Dialog (index.html).
 

@@ -289,3 +289,4 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .spine .h.anchor .dot, .axisedit .h.anchor .dot { fill: var(--accent-soft); }
 .spine .h.act .dot, .axisedit .h.act .dot { fill: var(--accent); }
 .spine .h.bad .dot, .axisedit .h.bad .dot { fill: #c62828; stroke: #c62828; }
+#skinFields [hidden] { display: none; }

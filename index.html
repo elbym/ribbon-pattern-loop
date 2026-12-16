@@ -54,19 +54,23 @@
         <p class="opthint favhint"><span id="favHint" role="status"></span> <button class="link" id="favUndo" type="button" hidden>Rückgängig</button></p>
       </section>
 
-      <div class="tabpanel" role="tabpanel" id="panelBand" aria-labelledby="tabBand">
       <div class="field" id="skinFields" hidden>
         <span class="label">Auf der Haut</span>
         <p class="opthint" id="skinHint" role="status"></p>
-        <label class="len">Umfang dieser Stelle <input type="number" id="skinGirth" min="50" max="1000" step="5" inputmode="numeric" /> mm</label>
+        <label class="len" id="skinGirthRow">Umfang dieser Stelle <input type="number" id="skinGirth" min="50" max="1000" step="5" inputmode="numeric" /> mm</label>
         <button class="btn ghost" id="skinFit" type="button" hidden></button>
-        <label class="field">
+        <label class="len" id="skinSpanRow">Abstand der zwei Punkte <input type="number" id="skinSpan" min="20" max="1000" step="5" inputmode="numeric" /> mm</label>
+        <label class="field" id="skinTurnRow">
           <span class="label">Um Arm oder Bein drehen <output id="skinTurnOut"></output></span>
           <input type="range" id="skinTurn" min="-180" max="180" step="1" />
         </label>
-        <label class="field">
+        <label class="field" id="skinTiltRow">
           <span class="label">Wölbung <output id="skinTiltOut"></output></span>
           <input type="range" id="skinTilt" min="-50" max="50" step="1" />
+        </label>
+        <label class="field" id="skinAngleRow">
+          <span class="label">Form drehen <output id="skinAngleOut"></output></span>
+          <input type="range" id="skinAngle" min="-45" max="45" step="1" />
         </label>
         <label class="field">
           <span class="label">Glanz der Haut über dem Band <output id="skinGlossOut"></output></span>
@@ -75,6 +79,8 @@
         <label class="toggle"><input type="checkbox" id="skinPoints" /><span>Punkte zum Anpassen zeigen</span></label>
         <button class="btn ghost" id="skinReset" type="button" hidden>Punkte und Regler zurücksetzen</button>
       </div>
+
+      <div class="tabpanel" role="tabpanel" id="panelBand" aria-labelledby="tabBand">
 
       <section class="field kit" aria-labelledby="kitTitle">
         <h2 class="label" id="kitTitle">Baukasten</h2>

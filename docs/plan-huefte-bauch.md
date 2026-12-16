@@ -209,6 +209,11 @@ auch als „Mitte dazu“ über einem Paar (Brust + Bauch).
 
 Die Zylinder-Vorschau (`limb.js`) passt nicht: Bauch, Hüfte und Rücken sind eher flach.
 
+**Stand:** flache Darstellung umgesetzt (skin.js, Reiter „Körper“): zwei Punkte auf einer bekannten Strecke (Maßstab,
+Drehung), Form am Foto verschieben, zusätzlich drehen, Multiplizieren und Glanz wie beim Band, gemerkt je Foto. Geht mit
+eigenen Fotos. Die beiden Unsplash-Fotos fehlen noch (Download aus dieser Umgebung nicht möglich): als `src/photos/bauch.jpg`
+und `huefte.jpg` ablegen, Eintrag in `BODY_PLACES`, Quelle ins README und in den „Über“-Dialog.
+
 Zwei neue Stellen in `PLACES`, beide Fotos von Margo Evardson auf Unsplash (Unsplash-Lizenz, frei, kein Gesicht).
 Quelle ins README und in den „Über“-Dialog, wie bei den Pexels-Fotos. Zuschnitt wie bei den anderen Fotos in `src/photos/`.
 

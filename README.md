@@ -26,6 +26,8 @@ Blätter, Rauten, Punkte, Halbmonde, Bögen, Querstriche und Tribal (Mittellinie
 und seitliche Ausläufer. Mit „Mitte dazu“ kommt so
 eine Achse mit eigener Nummer zwischen die Hälften eines Paares; die Anfasser in der Vorschau verschieben Lücken und Lage.
 Im Baukasten des Bandes gibt es dafür zusätzlich die Trennlinie „Balken mit Aussparungen“ und Punkte als Raute.
+Unter der Vorschau lässt sich die Form flach auf ein eigenes Foto legen: zwei Punkte auf eine Strecke bekannter Länge
+setzen (z. B. die Taille), dann stimmt die Größe; das Foto bleibt auf dem Gerät.
 Bauch und Hüfte sind gewölbt: Bei langen Formen stimmen die Maße der flachen Schablone nur ungefähr.
 
 ## Favoriten

@@ -167,6 +167,10 @@ Spitze: Die äußeren Linien beginnen am Rand der Zeichnung, alle Trennlinien la
 
 ## Stufe 3: Look „Tribal“ (Gruppe D)
 
+**Stand:** umgesetzt als Paar-Look. Abweichungen: Dornen sind Sicheln (Winkel + Krümmung) oder Schlaufen; Schlaufen verbinden
+einen Dorn mit der Mittellinie, nicht zwei Dornen miteinander. Kreise am Dornende gibt es nicht, nur Punkte. Die Spitzenlänge
+der Mittellinie steuert „Verjüngung zu den Enden“. Senkrecht auf der Achse (949a, Brust) kommt mit Stufe 4.
+
 - Mittellinie als `taperStroke`, davon zweigen **Dornen** ab: kurze, gebogene `taperStroke`s, beidseitig, spiegelbildlich
   zur Mittellinie oder versetzt. Dornen dürfen sich zu Schlaufen verbinden (844f), die Innenfläche bleibt Haut.
 - Dazu Kreise und Punkte am Ende von Dornen (949a, Brust).

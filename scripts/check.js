@@ -150,6 +150,80 @@ for (const look of Object.keys(LILY_LOOKS))
   assert.deepEqual(cleanSpine([[-50, 0], [1, 1], [2, 2], [999, 3]])[3], [400, 3]);
 }
 
+/**
+ * Hautinseln: Formen auf ein Raster (0,1 mm) legen, Haut von außen fluten; was übrig bleibt, ist eingeschlossen.
+ * Jede Insel braucht einen Punkt mit mindestens 0,4 mm Abstand zum Schwarz (Rasterfehler: 0,35 mm erlaubt).
+ * Geprüft wird die rechte Seite (das Spiegelbild hat dieselben Inseln); Inseln zwischen beiden Hälften an der Achse nicht.
+ */
+function islands(shapes, tag) {
+  const g = 0.1;
+  const all = shapes.flatMap((sh) => sh.pts);
+  const x0 = Math.min(...all.map((q) => q[0])) - 1, y0 = Math.min(...all.map((q) => q[1])) - 1;
+  const nx = Math.ceil((Math.max(...all.map((q) => q[0])) + 1 - x0) / g), ny = Math.ceil((Math.max(...all.map((q) => q[1])) + 1 - y0) / g);
+  const ink = new Uint8Array(nx * ny);
+  // Flächen zeilenweise füllen (gerade/ungerade Kreuzungen), Ränder zusätzlich setzen
+  for (const sh of shapes) {
+    const poly = sh.poly || sh.pts;
+    for (let j = 0; j < ny; j++) {
+      const y = y0 + (j + 0.5) * g;
+      const xs = [];
+      for (let i = 0; i < poly.length; i++) {
+        const [a, b] = [poly[i], poly[(i + 1) % poly.length]];
+        if ((a[1] <= y) !== (b[1] <= y)) xs.push(a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2)
+        for (let i = Math.max(0, Math.round((xs[k] - x0) / g)); i < Math.min(nx, Math.round((xs[k + 1] - x0) / g)); i++) ink[j * nx + i] = 1;
+    }
+    for (const [x, y] of sh.pts) ink[Math.floor((y - y0) / g) * nx + Math.floor((x - x0) / g)] = 1;
+  }
+  // Abstand jeder Hautzelle zum nächsten Schwarz (zwei Durchgänge, Chamfer 3-4) und Fluten von außen
+  const dist = new Float32Array(nx * ny).fill(1e9);
+  for (let k = 0; k < nx * ny; k++) if (ink[k]) dist[k] = 0;
+  const pass = (fwd) => {
+    for (let jj = 0; jj < ny; jj++) {
+      const j = fwd ? jj : ny - 1 - jj;
+      for (let ii = 0; ii < nx; ii++) {
+        const i = fwd ? ii : nx - 1 - ii;
+        const k = j * nx + i;
+        for (const [di, dj, c] of fwd ? [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]] : [[1, 0, 1], [0, 1, 1], [1, 1, 1.414], [-1, 1, 1.414]]) {
+          const [a, b] = [i + di, j + dj];
+          if (a >= 0 && b >= 0 && a < nx && b < ny) dist[k] = Math.min(dist[k], dist[b * nx + a] + c);
+        }
+      }
+    }
+  };
+  pass(true);
+  pass(false);
+  const seen = new Uint8Array(nx * ny);
+  let cellsIn = 0;
+  const flood = (start) => {
+    const stack = [start];
+    seen[start] = 1;
+    let best = 0;
+    cellsIn = 0;
+    while (stack.length) {
+      const k = stack.pop();
+      cellsIn++;
+      best = Math.max(best, dist[k]);
+      const [i, j] = [k % nx, Math.floor(k / nx)];
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+        const q = b * nx + a;
+        if (!seen[q] && !ink[q]) (seen[q] = 1), stack.push(q);
+      }
+    }
+    return best * g;
+  };
+  flood(0); // außen (die Ecke liegt im Rand von 1 mm)
+  for (let k = 0; k < nx * ny; k++)
+    if (!ink[k] && !seen[k]) {
+      const r = flood(k);
+      // bis 4 Zellen (0,04 mm²): Rasterrest im spitzen Zwickel, wo ein Dorn aus der Mittellinie wächst; läuft zu, sieht schwarz aus
+      if (cellsIn > 4) assert.ok(r >= 0.35, `${tag}: Hautinsel zu klein (größter Kreis ${(2 * r).toFixed(2)} mm, ${cellsIn} Zellen)`);
+    }
+}
+
 // Körperformen: rein schwarz, kein Überschlag, Bausteine in den Reglergrenzen, und 0,3 mm Haut zwischen allem, was
 // sich nicht berührt. Stränge dürfen ineinanderlaufen, Verzierungen nie. Linke Seite = gespiegelte rechte.
 {
@@ -198,15 +272,19 @@ for (const look of Object.keys(LILY_LOOKS))
                 if (o <= id) continue;
                 const d = Math.hypot(x - u, y - w);
                 const pk = `${o},${id}`;
-                if (d < (min.get(pk) ?? Infinity)) min.set(pk, d);
+                if (d < (min.get(pk)?.[0] ?? Infinity)) min.set(pk, [d, (x + u) / 2, (y + w) / 2]);
               }
         }));
-        for (const [pk, d] of min) {
+        for (const [pk, [d, mx, my]] of min) {
           const [A, B] = pk.split(',').map((i) => shapes[+i]);
-          const touch = d < 0.05 || (A.poly && B.pts.some(([x, y]) => pointInPoly(x, y, A.poly))) || (B.poly && A.pts.some(([x, y]) => pointInPoly(x, y, B.poly)));
+          // Liegt die engste Stelle in einer dritten schwarzen Fläche, ist dort keine Haut (z. B. zwei Dornen in der Mittellinie)
+          const buried = shapes.some((C) => C !== A && C !== B && C.strand && C.poly && pointInPoly(mx, my, C.poly));
+          const touch = d < 0.05 || buried || (A.poly && B.pts.some(([x, y]) => pointInPoly(x, y, A.poly))) || (B.poly && A.pts.some(([x, y]) => pointInPoly(x, y, B.poly)));
           if (touch && A.strand && B.strand) continue;
           assert.ok(!touch && d >= 0.295, `${tag}: nur ${d.toFixed(2)} mm zwischen Form ${pk}`);
         }
+        // Eingeschlossene Haut (Schlaufen, Zwickel zwischen Formen) muss einen Kreis von 0,8 mm fassen, sonst läuft sie zu
+        if (look === 'tribal') islands(shapes, tag);
         // Inhalt jeder Form liegt in keiner anderen (ganz eingeschlossene Formen hätten keinen nahen Rand)
         for (const [i, A] of shapes.entries()) if (!A.strand) for (const B of shapes) if (B.poly && B !== A) assert.ok(!pointInPoly(...A.pts[0], B.poly), `${tag}: Form ${i} liegt in einer anderen`);
       }

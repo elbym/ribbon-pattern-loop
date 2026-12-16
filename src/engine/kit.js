@@ -386,6 +386,15 @@ export const BODY_PARTS = {
   holeSize: num('Größe der Aussparungen', 0.3, 0.9, 0.01, 0.6),
   bandEnds: pick('Enden des Bandes', { spitz: 'Spitze', tropfen: 'Tropfen', gerade: 'gerade' }),
   bandTip: num('Länge der Enden (× Bandhöhe)', 0.2, 1.5, 0.01, 0.6),
+  thorns: num('Dornen je Seite', 0, 24, 1, 0),
+  thornLen: num('Länge der Dornen in mm', 3, 60, 0.1, 12),
+  thornW: num('Breite der Dornen in mm', 0.4, 6, 0.05, 2),
+  thornAngle: num('Winkel der Dornen in Grad', 10, 85, 1, 45),
+  thornCurl: num('Krümmung der Dornen in Grad', -90, 150, 1, 30),
+  thornSym: pick('Anordnung', { spiegel: 'gespiegelt', versetzt: 'versetzt', einseitig: 'nur eine Seite' }),
+  thornDir: pick('Richtung der Dornen', { zurueck: 'zum Anfang', vor: 'zum Ende' }),
+  loops: pick('Schlaufen', { none: 'keine', alle: 'alle Dornen', wechsel: 'jeder zweite' }),
+  thornDots: pick('Punkte an den Dornen', { none: 'keine', spitzen: 'hinter den Spitzen' }),
 };
 export const cleanBody = (raw) => cleanAll(BODY_PARTS, raw);
 /**
@@ -405,9 +414,17 @@ export function cleanBand(raw, styles) {
 }
 /** Bausteine, die zur gewählten Anzahl Stränge passen (für die Oberfläche). */
 const BAND_KEYS = ['bandEnds', 'bandTip'];
+const THORN_KEYS = ['thorns', 'thornLen', 'thornW', 'thornAngle', 'thornCurl', 'thornSym', 'thornDir', 'loops', 'thornDots'];
+// Tribal: Mittellinie (Strang 1) und Dornen
+const TRIBAL_KEYS = ['w1', 'peak', 'taper', 'endA', 'endB', 'slant', ...THORN_KEYS, 'dotD', 'side'];
+const TRIBAL_LABELS = { w1: 'Breite der Mittellinie in mm', side: 'Seite bei „nur eine Seite“' };
 export const bodyPartsFor = (count, look) =>
   Object.fromEntries(
-    Object.entries(BODY_PARTS).filter(([k]) =>
-      look === 'band' ? BAND_KEYS.includes(k) : !BAND_KEYS.includes(k) && (!/^[wyab]\d$/.test(k) || +k.slice(1) <= count)
+    Object.entries(BODY_PARTS).map(([k, v]) => [k, look === 'tribal' && TRIBAL_LABELS[k] ? { ...v, label: TRIBAL_LABELS[k] } : v]).filter(([k]) =>
+      look === 'band'
+        ? BAND_KEYS.includes(k)
+        : look === 'tribal'
+          ? TRIBAL_KEYS.includes(k)
+          : !BAND_KEYS.includes(k) && !THORN_KEYS.includes(k) && (!/^[wyab]\d$/.test(k) || +k.slice(1) <= count)
     )
   );

@@ -19,7 +19,8 @@ Der Reiter „Körper“ legt Stränge mit veränderlicher Breite auf eine Kurve
 Schlüsselbein oder Rippenbogen. Gezeichnet wird ein Paar, links und rechts gespiegelt („Nur eine Seite“ für Einzelstücke).
 Die Kurve kommt aus einer Vorlage und lässt sich in der Vorschau an den Punkten ziehen; zweimal auf die Kurve tippen teilt
 sie für eine S-Form. Looks: feine Linien, breite Stränge (mit Unterbrechung, Punkten, Haken, Aussparungen), Fahne
-(Federstriche) und Band: das Muster aus dem Reiter „Band“ entlang der Kurve gebogen, mit spitzen, runden oder geraden Enden.
+(Federstriche), Band: das Muster aus dem Reiter „Band“ entlang der Kurve gebogen, mit spitzen, runden oder geraden Enden,
+und Tribal: eine Mittellinie mit sichelförmigen Dornen oder Schlaufen, gespiegelt, versetzt oder einseitig.
 Im Baukasten des Bandes gibt es dafür zusätzlich die Trennlinie „Balken mit Aussparungen“ und Punkte als Raute.
 Bauch und Hüfte sind gewölbt: Bei langen Formen stimmen die Maße der flachen Schablone nur ungefähr.
 

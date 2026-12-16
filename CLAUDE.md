@@ -216,8 +216,8 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   `shadeFrom`, `anther`, `droop`, `taper`, `leafS`, `slimBuds`, `trail: 'spray'`). Die Streupunkte haben einen eigenen Zufallsstrom.
 
 ### Körperformen (`spine.js`, `body.js`, `src/spine-edit.js`, Reiter „Körper“)
-- Plan und weitere Stufen: `docs/plan-huefte-bauch.md`. Umgesetzt sind Stufe 1 (Look-Gruppe „Schwung“) und Stufe 2
-  (Aussparungen, Look „Band“).
+- Plan und weitere Stufen: `docs/plan-huefte-bauch.md`. Umgesetzt sind Stufe 1 (Look-Gruppe „Schwung“), Stufe 2
+  (Aussparungen, Look „Band“) und Stufe 3 (Look „Tribal“).
 - Leitkurve: Punkte in mm, x ab der Mittelachse (rechte Körperseite), y nach unten. 4 Punkte = ein Stück, 7 = zwei Stücke;
   am Übergang hält `smoothSpine` C2, J, C3 auf einer Geraden. `cleanSpine` prüft Punkte aus dem Hash (Rahmen `FRAME`).
 - Gezeichnet wird gerade in (s, y) und mit `spine.map` auf die Kurve gelegt. Überschlag (1 − k·y ≤ 0) meldet `fold`; die
@@ -251,6 +251,14 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   rendert `update()` es für die neue Länge neu, damit die Kacheln aufgehen.
 - Nur über den Baukasten, nicht gewürfelt (sonst ändern sich alte Seeds): Trennlinie `inlay` „Balken mit Aussparungen“
   (Feld `hole` in `SEP_PARTS`) und `dots` mit `cluster: 'diamond'` (Punktraute).
+- Look „Tribal“ (`drawTribal`): Mittellinie = Strang 1 (`w1`, `peak`, `taper`, Enden), daraus wachsen Dornen (`thorn…`) als
+  Sicheln (Krümmung höchstens bis fast parallel, sonst liefen sie zurück in die Mittellinie) oder als Schlaufen (`loops`:
+  Bogen um 2 · Winkel, landet wieder auf der Mittellinie). Dornen und Mittellinie zählen als Stränge (dürfen sich berühren).
+  Die Wurzel muss ganz in der Mittellinie liegen (Breite begrenzt), sonst ragt ihre gerade Kante als Ecke heraus. Dornen
+  werden gekürzt, bis sie 0,3 mm frei sind; die dicksten Stellen zuerst. Schlaufen nur, wenn die Hautinsel einen Kreis von
+  0,8 mm fasst (`fitsCircle`), sonst normaler Dorn. Die Tribal-Felder stehen in `bodyVariant` mit festen Werten (ohne rng)
+  und werden nur im Look gewürfelt. `npm run check` prüft Hautinseln über ein Raster (`islands`, Reste ≤ 4 Zellen zählen
+  nicht) und wertet zwei Stränge, deren engste Stelle in einer dritten schwarzen Fläche liegt, als verbunden.
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
   Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur).
 

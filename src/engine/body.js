@@ -21,7 +21,7 @@ const SLACK = 0.1;
 const DS = 0.25; // Abtastung entlang der Kurve in mm
 export const MAX_STRANDS = 6;
 
-export const BODY_LOOKS = { fein: 'Feine Linien', breit: 'Breite Stränge', fahne: 'Fahne', band: 'Band' };
+export const BODY_LOOKS = { fein: 'Feine Linien', breit: 'Breite Stränge', fahne: 'Fahne', band: 'Band', tribal: 'Tribal' };
 
 /** Regler: Grenzen gelten für Oberfläche und URL-Hash. Die Länge steckt in den Kurvenpunkten. */
 export const BODY_PARAMS = {
@@ -37,6 +37,9 @@ export function bodyVariant(look, rng) {
     count: 1, peak: rng.range(0.35, 0.65), taper: rng.range(1.6, 3), fan: 0, endA: 'spitz', endB: 'spitz', slant: 1,
     dots: 'none', dotD: 0.8, side: 'plus', bars: 0, feathers: 0, featherLen: 8, hooks: 0, hookLen: 6, cutBlocks: 0, cutAt: 0.5,
     holes: 'none', holeSize: 0.6, bandEnds: 'spitz', bandTip: 0.6,
+    // Look „Tribal“: feste Werte ohne rng, damit die anderen Looks ihre Nummern behalten
+    thorns: 0, thornLen: 12, thornW: 2, thornAngle: 45, thornCurl: 30, thornSym: 'spiegel', thornDir: 'zurueck', loops: 'none',
+    thornDots: 'none',
   };
   for (let i = 1; i <= MAX_STRANDS; i++) Object.assign(p, { ['w' + i]: 1, ['y' + i]: 0, ['a' + i]: 0, ['b' + i]: 1 });
   const strands = (count, w, step) => {
@@ -66,6 +69,15 @@ export function bodyVariant(look, rng) {
       cutAt: rng.range(0.3, 0.7),
       holes: rng.chance(0.3) ? rng.pick(['raute', 'kreuz', 'pfeil', 'keil', 'strich', 'haken']) : 'none',
     });
+  } else if (look === 'tribal') {
+    // Mittellinie mit Dornen (Neo-Tribal)
+    Object.assign(p, {
+      w1: +rng.range(3.5, 9).toFixed(2), peak: rng.range(0.35, 0.65), taper: rng.range(1.3, 2.6),
+      thorns: rng.int(4, 10), thornLen: rng.range(20, 50), thornW: rng.range(1.8, 5), thornAngle: rng.range(25, 60),
+      thornCurl: rng.range(25, 90), thornSym: rng.pick(['spiegel', 'spiegel', 'versetzt', 'einseitig']),
+      thornDir: rng.pick(['zurueck', 'vor']), loops: rng.pick(['none', 'none', 'alle', 'wechsel']),
+      thornDots: rng.pick(['none', 'spitzen']), dotD: rng.range(0.9, 1.8), side: rng.pick(['plus', 'minus']),
+    });
   } else if (look === 'band') {
     Object.assign(p, { bandEnds: rng.pick(['spitz', 'spitz', 'tropfen', 'gerade']), bandTip: +rng.range(0.4, 1).toFixed(2) });
   } else if (look === 'fahne') {
@@ -84,7 +96,8 @@ export function bodyVariant(look, rng) {
       bars: rng.chance(0.3) ? rng.int(2, 4) : 0,
     });
   }
-  for (const k of ['peak', 'taper', 'fan', 'slant', 'dotD', 'featherLen', 'hookLen', 'cutAt']) p[k] = +p[k].toFixed(2);
+  for (const k of ['peak', 'taper', 'fan', 'slant', 'dotD', 'featherLen', 'hookLen', 'cutAt', 'thornLen', 'thornW']) p[k] = +p[k].toFixed(2);
+  for (const k of ['thornAngle', 'thornCurl']) p[k] = Math.round(p[k]); // ganze Grad wie der Regler
   return p;
 }
 
@@ -392,6 +405,183 @@ function drawBody(spine, p) {
   return { polys: [...placed, ...extra], holes: placedHoles, strands: placed.length, dots, fold };
 }
 
+// --- Look „Tribal“ -----------------------------------------------------------------
+
+/** Kleinste Hautinsel in einer Schlaufe (Durchmesser des größten Innenkreises), sonst läuft sie zu. */
+const ISLAND_MIN = 0.8;
+
+/** Passt ein Kreis mit Radius r ganz in das Polygon? (Raster 0,1 mm, auf der Kurve gemessen) */
+function fitsCircle(poly, r) {
+  const edge = dotGrid(0.5);
+  boundary(poly, 0.1).forEach(([x, y]) => edge.add(x, y));
+  const xs = poly.map((q) => q[0]);
+  const ys = poly.map((q) => q[1]);
+  for (let x = Math.min(...xs) + r; x <= Math.max(...xs) - r; x += 0.1)
+    for (let y = Math.min(...ys) + r; y <= Math.max(...ys) - r; y += 0.1)
+      if (!edge.taken(x, y, r) && pointInPoly(x, y, poly)) return true;
+  return false;
+}
+
+/**
+ * Mittellinie (spitz zulaufender Strang) mit Dornen: kurze, gebogene Spitzen, die aus der Mittellinie wachsen, oder
+ * Schlaufen, die als Bogen zur Mittellinie zurücklaufen (die Haut darin bleibt frei). Dornen, die einem anderen Teil
+ * näher als 0,3 mm kämen, werden gekürzt; die dicksten Stellen kommen zuerst dran und werden deshalb am längsten.
+ * Mittellinie und Dornen zählen als Stränge (dürfen sich berühren), Punkte als Verzierung.
+ */
+function drawTribal(spine, p) {
+  const L = spine.length;
+  let fold = false;
+  const mapPt = ([s, y]) => {
+    if (1 - spine.at(Math.max(0, Math.min(L, s))).k * y < 0.05) fold = true;
+    return spine.map([s, y]);
+  };
+  const mapAll = (poly) => poly.map(mapPt);
+  const rad = Math.PI / 180;
+
+  // Mittellinie
+  const W = p.w1;
+  const steps = Math.max(2, Math.round(L / DS));
+  const smp = [];
+  for (let j = 0; j <= steps; j++) {
+    const w = W * profile(j / steps, p);
+    smp.push([(L * j) / steps, -w / 2, w / 2, w, 0]);
+  }
+  /** halbe Breite der Mittellinie an der Stelle s (0 außerhalb) */
+  const half = (s) => (s < 0 || s > L ? 0 : smp[Math.round((s / L) * steps)][3] / 2);
+  const core = mapAll(outline(smp, [p.endA, p.endB], p.slant));
+  const polys = [core];
+  const ink = dotGrid(0.5); // Ränder der Dornen
+  const all = dotGrid(0.5); //  Ränder von allem (für Punkte)
+  boundary(core).forEach(([x, y]) => all.add(x, y));
+
+  // Lage der Dornen: gleichmäßig, wo die Mittellinie mindestens ein Viertel ihrer Breite hat
+  let [sa, sb] = [0, L];
+  while (sa < L && half(sa) < W / 8) sa += DS;
+  while (sb > 0 && half(sb) < W / 8) sb -= DS;
+  const n0 = Math.max(0, Math.round(p.thorns));
+  const sides = p.thornSym === 'einseitig' ? [p.side === 'minus' ? -1 : 1] : [1, -1];
+  const cand = [];
+  for (let k = 0; k < n0 && sb > sa; k++) {
+    const s = lerp(sa, sb, (k + 0.5) / n0);
+    if (p.thornSym === 'versetzt') {
+      const step = (sb - sa) / n0;
+      cand.push({ s, side: 1, k }, { s: s + step / 2, side: -1, k });
+    } else for (const side of sides) cand.push({ s, side, k });
+  }
+  const peakS = lerp(0, L, p.peak);
+  cand.sort((a, b) => Math.abs(a.s - peakS) - Math.abs(b.s - peakS));
+
+  const dir = p.thornDir === 'vor' ? 1 : -1;
+  /** Mittellinie des Dorns: Start in der Mitte der Mittellinie, Winkel psi zur Laufrichtung, nimmt um curl ab. */
+  const path = (s, side, len, theta, curl) => {
+    const pts = [[s, 0]];
+    const N = Math.max(16, Math.ceil(len / 0.3));
+    let [x, y] = [s, 0];
+    for (let i = 1; i <= N; i++) {
+      const psi = theta - curl * ((i - 0.5) / N);
+      x += dir * Math.cos(psi) * (len / N);
+      y += side * Math.sin(psi) * (len / N);
+      pts.push([x, y]);
+    }
+    return pts;
+  };
+  /** Prüft den Dorn ab dem Austritt aus der Mittellinie; gibt den Anteil zurück, bis zu dem er frei ist (1 = ganz). */
+  const freeUntil = (pts, wAt, loop) => {
+    let out = false;
+    for (let i = 0; i < pts.length; i++) {
+      const u = i / (pts.length - 1);
+      const [s, y] = pts[i];
+      const hw = wAt(u) / 2;
+      const off = Math.abs(y) - half(s); // Abstand der Mitte zum Rand der Mittellinie (senkrecht, bleibt auf der Kurve)
+      if (!out) {
+        out = off > hw + CLEAR + SLACK;
+        continue;
+      }
+      const [mx, my] = mapPt([s, y]);
+      // Die Schlaufe läuft absichtlich in die Mittellinie zurück: dort nur noch gegen die anderen Dornen prüfen,
+      // bis ihre Mitte in der Mittellinie liegt
+      if (loop && u > 0.5 && off < hw + CLEAR + SLACK) {
+        if (off < 0) break;
+        if (ink.taken(mx, my, hw + CLEAR + SLACK)) return u;
+        continue;
+      }
+      if (off < hw + CLEAR + SLACK || ink.taken(mx, my, hw + CLEAR + SLACK)) return u;
+    }
+    return out ? 1 : 0;
+  };
+
+  const tips = [];
+  for (const c of cand) {
+    const rel = half(c.s) / (W / 2);
+    const theta = p.thornAngle * rad;
+    // Die Wurzel (quer zum Dorn, an der Wurzel um 1,6 verbreitert) muss ganz in der Mittellinie liegen, sonst ragt ihre
+    // gerade Kante als Ecke heraus: halbe Breite · cos(Winkel) ≤ halbe Breite der Mittellinie
+    const wr = Math.min(p.thornW * (0.5 + 0.5 * rel), (0.9 * 2 * half(c.s)) / (1.6 * Math.cos(theta)));
+    if (wr < 0.4) continue;
+    let len = p.thornLen * (0.5 + 0.5 * rel);
+    let poly = null;
+    let tip = null;
+    // Schlaufe: Bogen, der um 2·theta dreht und dabei genau auf die Mittellinie zurückkommt
+    const loop = p.loops === 'alle' || (p.loops === 'wechsel' && c.k % 2 === 0);
+    if (loop) {
+      const pts = path(c.s, c.side, len, theta, 2 * theta);
+      // Beide Enden (ohne Verbreiterung) müssen in der Mittellinie liegen, auch wo sie wieder ankommt
+      const end = pts[pts.length - 1][0];
+      const wl = Math.min(p.thornW * (0.5 + 0.5 * rel), (0.9 * 2 * Math.min(half(c.s), half(end))) / Math.cos(theta));
+      const wAt = (u) => wl * (0.6 + 0.4 * Math.abs(1 - 2 * u));
+      if (wl >= 0.6 && freeUntil(pts, wAt, true) === 1) {
+        // Hautinsel: Innenkante des Bogens bis zum Rand der Mittellinie
+        const inner = [];
+        const st = taperStroke(pts, wAt, ['gerade', 'gerade']);
+        // Die Seite der Kontur, die der Mittellinie zugewandt ist, liegt näher an y = 0
+        const half1 = st.slice(0, pts.length);
+        const half2 = st.slice(pts.length);
+        const side = half1.reduce((a, q) => a + Math.abs(q[1]), 0) < half2.reduce((a, q) => a + Math.abs(q[1]), 0) ? half1 : half2;
+        for (const q of side) if (Math.abs(q[1]) > half(q[0])) inner.push(q);
+        if (inner.length > 3 && fitsCircle(mapAll(inner), ISLAND_MIN / 2 + 0.05)) poly = st;
+      }
+    }
+    // Dorn: spitz auslaufend, gekürzt, bis er frei ist
+    if (!poly)
+      for (let tries = 0; tries < 5 && len >= Math.max(2, 2 * wr); tries++) {
+        // spitz auslaufend, an der Wurzel verbreitert (wächst aus der Mittellinie heraus)
+        const wAt = (u) => wr * Math.pow(1 - u, 0.75) * (1 + 0.6 * Math.max(0, 1 - u / 0.2));
+        // Sichel: biegt höchstens bis fast parallel zur Mittellinie, sonst liefe der Dorn wieder auf sie zu
+        const pts = path(c.s, c.side, len, theta, Math.min(p.thornCurl * rad, theta - 6 * rad));
+        const u = freeUntil(pts, wAt, false);
+        if (u === 1) {
+          poly = taperStroke(pts, wAt, ['gerade', 'spitz']);
+          const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]];
+          tip = { at: b, d: [b[0] - a[0], b[1] - a[1]] };
+          break;
+        }
+        if (u === 0) break;
+        len *= Math.max(0.3, u - 0.08);
+      }
+    if (!poly) continue;
+    const m = mapAll(poly);
+    boundary(m).forEach(([x, y]) => (ink.add(x, y), all.add(x, y)));
+    polys.push(m);
+    if (tip) tips.push(tip);
+  }
+
+  // Punkte hinter den Spitzen
+  const dots = [];
+  if (p.thornDots === 'spitzen') {
+    const r = Math.max(0.3, p.dotD / 2);
+    const inside = (x, y) => polys.some((q) => pointInPoly(x, y, q));
+    for (const { at, d } of tips) {
+      const l = Math.hypot(...d) || 1;
+      const g = CLEAR + 0.6 + r;
+      const [x, y] = mapPt([at[0] + (d[0] / l) * g, at[1] + (d[1] / l) * g]);
+      if (all.taken(x, y, r + CLEAR + SLACK) || inside(x, y)) continue;
+      for (let a = 0; a < 24; a++) all.add(x + r * Math.cos((a * Math.PI) / 12), y + r * Math.sin((a * Math.PI) / 12));
+      dots.push([x, y, r]);
+    }
+  }
+  return { polys, holes: [], strands: polys.length, dots, fold };
+}
+
 // --- SVG ---------------------------------------------------------------------------
 
 const pathOf = (poly, dx) => 'M' + poly.map(([x, y]) => `${n(x + dx)} ${n(y)}`).join('L') + 'Z';
@@ -408,7 +598,7 @@ export function renderBody({ seed, look = 'fein', parts = null, spine: pts = SPI
   const p = parts || bodyLookVariant(look, seed);
   const spine = makeSpine(pts);
   if (look === 'band') return renderBand({ seed, p, spine, pts, gap, single, band, parts, quick });
-  const f = drawBody(spine, p);
+  const f = look === 'tribal' ? drawTribal(spine, p) : drawBody(spine, p);
 
   // Mittelachse: Beide Hälften berühren sich oder lassen 0,3 mm Platz (Lücke = 2 · Abstand zur Achse).
   // Stränge, die näher als 0,15 mm herankommen, werden dort an die Achse gezogen (laufen mit dem Spiegelbild

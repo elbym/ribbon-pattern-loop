@@ -408,12 +408,21 @@ export const TIP_PARTS = {
   size: num('Größe des Endstücks in mm', 3, 40, 0.5, TIP_DEFAULT.size),
   n: num('Blätter / Teile', 1, 12, 1, TIP_DEFAULT.n),
   dots: pick('Punkte', { none: 'keine', aussen: 'außen dazu' }, TIP_DEFAULT.dots),
-  side: pick('Locke rollt sich', { plus: 'nach rechts', minus: 'nach links' }, TIP_DEFAULT.side),
+  side: pick('Locke rollt sich (Locke, Ranke)', { plus: 'nach rechts', minus: 'nach links' }, TIP_DEFAULT.side),
 };
 export const cleanTip = (raw) => cleanAll(TIP_PARTS, raw);
 /** Regler zum gewählten Endstück (ohne die Wahl selbst, die steht als Knöpfe darüber). */
 export const tipPartsFor = (kind) =>
-  Object.fromEntries(Object.entries(TIP_PARTS).filter(([k]) => k !== 'kind' && kind !== 'none' && (k !== 'side' || kind === 'locke')));
+  Object.fromEntries(Object.entries(TIP_PARTS).filter(([k]) => k !== 'kind' && kind !== 'none' && (k !== 'side' || kind === 'locke' || kind === 'ranke')));
+
+/** Blattfächer am Treffpunkt eines Paares (Strang-Looks und Tribal). n = 0: aus. */
+export const FAN_DEFAULT = { n: 0, size: 20, shape: 'blatt' };
+export const FAN_PARTS = {
+  n: num('Blätter im Fächer (0 = aus)', 0, 9, 1, FAN_DEFAULT.n),
+  size: num('Größe des Fächers in mm', 4, 60, 0.5, FAN_DEFAULT.size),
+  shape: pick('Form der Blätter', { blatt: 'spitze Blätter', tropfen: 'Tropfen' }, FAN_DEFAULT.shape),
+};
+export const cleanFan = (raw) => cleanAll(FAN_PARTS, raw);
 
 /** Bausteine einer Achse (Look „Achse“ und „Mitte dazu“), je Gruppe mit Nummer. */
 export const AXIS_PARTS = {

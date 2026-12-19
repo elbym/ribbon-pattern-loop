@@ -1,4 +1,5 @@
-// Endstück einer Körperlinie (Reiter „Körper“): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel oder Anhänger an einem Ende
+// Endstück einer Körperlinie (Reiter „Körper“): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel, Anhänger, Ranke oder Krone
+// an einem Ende
 // von Strang 1. Das andere Ende läuft weiter spitz aus.
 //
 // Gezeichnet wird in einem eigenen Koordinatensystem (u, v): Der Strang endet in (0, 0) und kommt von u < 0, u zeigt vom
@@ -9,7 +10,7 @@
 import { taperStroke, pointInPoly } from './geom.js';
 import { gem, rhombus, kite } from './gem.js';
 
-export const TIP_KINDS = { none: 'ohne', bluete: 'Blüte', lotus: 'Lotus', knospe: 'Knospe', flamme: 'Flamme', locke: 'Locke', rosette: 'Punktrosette', gabel: 'Gabel', anhaenger: 'Anhänger' };
+export const TIP_KINDS = { none: 'ohne', bluete: 'Blüte', lotus: 'Lotus', knospe: 'Knospe', flamme: 'Flamme', locke: 'Locke', rosette: 'Punktrosette', gabel: 'Gabel', anhaenger: 'Anhänger', ranke: 'Ranke', krone: 'Krone' };
 /** Startwerte; das Endstück hängt nicht an der Nummer (bleibt beim Neu-Würfeln und beim Wechsel des Looks). */
 export const TIP_DEFAULT = { kind: 'none', at: 'ende', size: 18, n: 7, dots: 'none', side: 'plus' };
 
@@ -27,7 +28,7 @@ const SHAPES = {
 };
 
 /** Blatt auf einem Strahl ab Punkt c in Richtung ang (rad), von Radius r0 bis r0 + len, größte Breite w. */
-function petal(c, ang, r0, len, w, kind) {
+export function petal(c, ang, r0, len, w, kind) {
   const [dx, dy] = [Math.cos(ang), Math.sin(ang)];
   const f = SHAPES[kind];
   const N = 24;
@@ -57,7 +58,7 @@ function fitWidth(r0, len, d, kind, want) {
 }
 
 /** Strahlen über den Bogen [-A, A] (A in Grad); höchstens so viele, dass die Blätter noch MIN_W breit sind. */
-function rays(n, A, r0, len, kind, want) {
+export function rays(n, A, r0, len, kind, want) {
   for (let k = Math.round(n); k >= 1; k--) {
     const d = k > 1 ? (2 * A * rad) / (k - 1) : Math.PI;
     const w = fitWidth(r0, len, d, kind, want);
@@ -346,6 +347,81 @@ export function drawTip(t, sw) {
         const r = clamp(S * 0.035, 0.4, 1.2);
         free.push(circle(pos + r, 0, r, 24));
       }
+      break;
+    }
+    case 'ranke': {
+      // Die Linie läuft leicht gewellt weiter und rollt sich am Ende ein; an der Verlängerung wechselständig lange,
+      // schmale Blätter, die schräg nach vorn zeigen
+      const Lr = Math.max(3, S * 0.6);
+      const R0 = Math.max(1.6, S * 0.2);
+      const amp = S * 0.035;
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = lerp(-0.3, Lr, i / 40);
+        pts.push([u, -side * amp * Math.sin((Math.PI * Math.max(0, u)) / Lr)]);
+      }
+      const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]];
+      const hd = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const F = 1.6 * Math.PI;
+      const R = (f) => R0 * (1 - (0.6 * f) / F);
+      for (let i = 1; i <= 50; i++) {
+        const f = (F * i) / 50;
+        const [x, y] = [R(f) * Math.sin(f), side * (R0 - R(f) * Math.cos(f))];
+        pts.push([b[0] + x * Math.cos(hd) - y * Math.sin(hd), b[1] + x * Math.sin(hd) + y * Math.cos(hd)]);
+      }
+      const w0 = clamp(Math.max(sw, S * 0.05), 0.6, R0 * 0.35);
+      const wAt = (q) => lerp(w0, 0.45, Math.pow(q, 0.9)) * (q > 0.93 ? Math.max(0.15, (1 - q) / 0.07) : 1);
+      core.push(taperStroke(pts, wAt, ['gerade', 'spitz']));
+      const k = clamp(n, 1, 8);
+      for (let j = 0; j < k; j++) {
+        const i = Math.round(lerp(6, 36, k > 1 ? j / (k - 1) : 0.5));
+        const [p0, p1] = [pts[i - 1], pts[i + 1]];
+        const h0 = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        const sg = (j % 2 ? 1 : -1) * side; // erstes Blatt auf der Seite gegenüber der Locke
+        const ll = Math.max(1.5, S * 0.32 * (1 - (0.35 * j) / k));
+        const hw = wAt(i / (pts.length - 1)) / 2;
+        const ang = h0 + sg * 50 * rad;
+        // Ansatz neben der Linie, quer zur Laufrichtung versetzt
+        const base = [pts[i][0] - Math.sin(h0) * sg * (hw + GAP + 0.1), pts[i][1] + Math.cos(h0) * sg * (hw + GAP + 0.1)];
+        free.push(petal(base, ang, 0, ll, clamp(ll * 0.28, MIN_W, 2.5), 'leaf'));
+      }
+      if (t.dots === 'aussen') {
+        // Punkt in der Mitte der Locke
+        const c = [b[0] - Math.sin(hd) * side * R0, b[1] + Math.cos(hd) * side * R0];
+        const r = Math.min(clamp(S * 0.04, 0.4, 1.2), R(F) - 0.45 / 2 - GAP);
+        if (r >= 0.4) free.push(circle(c[0], c[1], r, 24));
+      }
+      break;
+    }
+    case 'krone': {
+      // Kurze Spitze, dann eine Raute mit Innenkontur, seitlich Tropfen wie Zacken einer Krone, darüber Punkt, kleiner
+      // Tropfen und ein feiner Strahl
+      const Ls = Math.max(1.2, S * 0.1);
+      core.push(taperStroke([[-0.3, 0], [Ls, 0]], (q) => Math.max(sw, 0.6) * Math.pow(1 - q, 0.9), ['gerade', 'spitz']));
+      const sp = GAP + 0.15;
+      const [rw, rh] = [Math.max(1.2, S * 0.32), Math.max(1.6, S * 0.42)];
+      let pos = Ls + sp;
+      free.push(...alongU(gem(rhombus(rw, rh), Math.min(rw, rh) * 0.08), pos, rh));
+      const c = [pos + rh / 2, 0];
+      // Abstand Mitte → Rand der Raute auf einem Strahl im Winkel phi
+      const edge = (phi) => 1 / (Math.abs(Math.cos(phi)) / (rh / 2) + Math.abs(Math.sin(phi)) / (rw / 2));
+      const pairs = n >= 7 ? [[55, 1], [100, 0.7]] : n >= 4 ? [[55, 1]] : [];
+      for (const [deg, f] of pairs)
+        for (const sg of [1, -1]) {
+          const phi = sg * deg * rad;
+          const ll = Math.max(1.5, S * 0.24 * f);
+          free.push(petal(c, phi, edge(phi) + sp, ll, clamp(ll * 0.42, MIN_W, 3), 'drop'));
+        }
+      pos += rh + sp;
+      const r = clamp(S * 0.035, 0.4, 1.2);
+      free.push(circle(pos + r, 0, r, 24));
+      pos += 2 * r + sp;
+      const [dw, dh] = [Math.max(0.9, S * 0.08), Math.max(1.5, S * 0.14)];
+      free.push(petal([pos + dh, 0], Math.PI, 0, dh, dw, 'drop')); // Spitze nach außen
+      pos += dh + sp + 0.3; // runde Kappe des Strahls
+      const lr = Math.max(2, S * 0.35);
+      free.push(taperStroke([[pos, 0], [pos + lr, 0]], (q) => 0.6 * (1 - q), ['rund', 'spitz']));
+      if (t.dots === 'aussen') free.push(circle(pos + lr + sp + r, 0, r, 24));
       break;
     }
     default:

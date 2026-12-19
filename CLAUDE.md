@@ -48,7 +48,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   lily.js          Lilie als Einzelmotiv (`renderLily`): 3D-Blüte, Knospen, Blätter, verdeckte Linien
   spine.js         Leitkurve (1–2 Bézierstücke) mit Bogenlänge, Abbildung (s, y) → Kurve, Vorlagen `SPINE_PRESETS`
   body.js          Körperformen (`renderBody`): Stränge entlang der Leitkurve, Verzierungen, Paar, „Mitte dazu“
-  tip.js           Endstück einer Körperlinie (`drawTip`): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel, Anhänger
+  tip.js           Endstück einer Körperlinie (`drawTip`): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel, Anhänger, Ranke, Krone
   gem.js           facettierte Steine (`gem`): Rahmen als Schlüsselloch-Polygon + vier Facetten; Raute, Kristall
   axis.js          Look „Achse“: Gruppen von Elementen auf der Mittelachse (`drawAxis`, `axisVariant`)
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
@@ -242,7 +242,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Looks sind Startwerte (`bodyVariant`), Bausteine in `BODY_PARTS` (kit.js, je Strang `w/y/a/b` + Nummer), durch `cleanBody`.
   `bodyPartsFor(count)` zeigt nur die Regler der vorhandenen Stränge.
 - Zustand `body` in main.js, Hash: `kseed`, `klook`, `ksp` (Punkte auf 0,5 mm), `kpr` (Vorlage), `kg` (Abstand zur Mitte),
-  `kh` (Hüftknochen), `k1` (nur eine Seite), `kb` (Bausteine), `kt` (Endstück). Achtung: `k` allein ist die Kegelform des Bandes.
+  `kh` (Hüftknochen), `k1` (nur eine Seite), `kb` (Bausteine), `kt` (Endstück), `kf` (Fächer). Achtung: `k` allein ist die Kegelform des Bandes.
 - Aussparungen (`CUTOUTS`, `cutoutShape`, `cutoutHeight` in geom.js): Löcher im selben Pfad (`fill-rule="evenodd"`), Loch
   ≥ `CUT_MIN` 0,8 mm, schwarzer Steg ≥ `CUT_BRIDGE` 0,5 mm. In body.js (`holesFor`) nur im breitesten Strang; Abstände werden
   auf der gebogenen Form gemessen (Punktraster), weil die Innenseite von Biegungen gestaucht wird. `holes` wird im Look
@@ -296,11 +296,18 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   `npm run check` prüft jede Art an jedem Strang-Look samt Hautinseln ums Endstück; `npm run render -- endstueck 2 1`.
   „Gabel“: Zinken wurzeln in der Stange (core, berühren sich dort); Zinken einer Seite, die sich außerhalb der Stange
   näher als 0,45 mm kämen, entfallen paarweise (`tooClose`). „Anhänger“: kurze Spitze (core), dahinter eine Kette aus
-  Punkten, Tropfen, Raute und Kristall (free, Steine aus gem.js).
+  Punkten, Tropfen, Raute und Kristall (free, Steine aus gem.js). „Ranke“: Wellenlinie mit wechselnden Blättern, endet in
+  einer Locke (Seite über `side`). „Krone“: Spitze (core), facettierte Raute, Tropfenpaare, Punkt, Tropfen, Strahl.
+- Blattfächer am Treffpunkt (`placeFan` in body.js, Paar-Looks außer „Band“/„Achse“): eigener Zustand `body.fan`
+  (`FAN_PARTS`, `cleanFan` in kit.js, Hash `kf`, n = 0 = aus), hängt nicht an der Nummer. Sitzt auf der Achse auf Höhe des
+  Kurvenendes, das ihr näher liegt, öffnet sich in Laufrichtung der Kurve (fast waagerecht: nach unten). Nur die rechte
+  Hälfte wird gezeichnet (an der Achse beschnitten). Innenradius wächst, bis alle Blätter breit genug sind und das mittlere
+  0,3 mm frei ist; andere Blätter, die etwas berühren, entfallen. Steht nach dem Zurechtrücken an der Achse in `f.polys`.
 - Steine (gem.js): Rahmen ≥ 0,6 mm, Haut zum Stein 0,8 mm (Hautinsel läuft nicht zu), Facetten-Fugen 0,6 mm. Der Rahmen ist
   **ein** Polygon mit Schlitz der Breite 0 (äußerer Umriss, dann innerer rückwärts), damit er ohne Löcher/`evenodd` durch
   Achse, Endstück und Prüfung geht. Zu klein: erst ohne Facetten, dann gefüllt. Achsen-Elemente `edelstein`, `kristall`,
-  `kette` (Strich + Punkt) stehen in `AXIS_ELEMENTS`, aber **nicht** in `ROLLED` (alte Nummern bleiben); `npm run check`
+  `kette` (Strich + Punkt), `schale` (Bogen mit Punkten an den Enden) und `herz` (ein Strich: zwei Schlaufen, die sich
+  unten treffen und oben nach innen einrollen) stehen in `AXIS_ELEMENTS`, aber **nicht** in `ROLLED` (alte Nummern bleiben); `npm run check`
   prüft sie eigens.
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
   Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur). Die Anfasser der Achse

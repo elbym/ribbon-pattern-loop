@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
 import { stipple, hatchIn, pointInPoly, CUTOUTS } from '../src/engine/geom.js';
-import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, cleanTip, TIP_KINDS, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
+import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, cleanTip, cleanFan, TIP_KINDS, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
 const body = (svg) => svg.replace(/<desc>.*?<\/desc>/s, '');
@@ -295,8 +295,8 @@ function islands(shapes, tag) {
         for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v, look)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
         verify(renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 }), look, `Körper ${look}/${key}/${seed}`);
       }
-  // Neue Elemente der Achse (nicht gewürfelt, deshalb hier eigens): facettierte Raute, Kristall, Kette, groß und klein
-  for (const [e, sizes] of [['edelstein', [5, 9, 16, 30]], ['kristall', [6, 12, 22, 40]], ['kette', [3, 6, 12]]])
+  // Neue Elemente der Achse (nicht gewürfelt, deshalb hier eigens): facettierte Raute, Kristall, Kette, Schale, Herz, groß und klein
+  for (const [e, sizes] of [['edelstein', [5, 9, 16, 30]], ['kristall', [6, 12, 22, 40]], ['kette', [3, 6, 12]], ['schale', [4, 8, 16, 30]], ['herz', [4, 8, 16, 30]]])
     for (const s1 of sizes)
       for (const o1 of ['none', 'punkte', 'dorn']) {
         const parts = cleanBody({ ...bodyLookVariant('achse', 2), groups: 2, e1: e, n1: 3, s1, r1: e === 'kette' ? 1 : 0.6, f1: 0.7, d1: 1, t1: 6, k1: 'beide', o1, a1: 4, g1: 3, e2: e, n2: 1, s2: s1 * 1.5, r2: 0.5, t2: 0, o2: 'none' }, 'achse');
@@ -321,6 +321,15 @@ function islands(shapes, tag) {
           const clip = (q) => q.map(([x, y]) => [Math.max(bx0, Math.min(bx1, x)), Math.max(by0, Math.min(by1, y))]);
           islands(nearTip.map((q) => ({ pts: clip(q), poly: clip(q) })), tag);
         }
+  // Blattfächer am Treffpunkt: jede Vorlage, Strang-Looks und Tribal, wenige und viele Blätter, beide Formen, mit Endstück
+  for (const look of ['fein', 'breit', 'fahne', 'tribal'])
+    for (const [key, pr] of Object.entries(SPINE_PRESETS))
+      for (const [n, size, shape] of [[1, 6, 'blatt'], [4, 14, 'tropfen'], [7, 30, 'blatt'], [9, 50, 'tropfen']]) {
+        const tag = `Fächer ${look}/${key}/${n}/${size}/${shape}`;
+        const r = renderBody({ seed: n, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25, fan: cleanFan({ n, size, shape }), tip: n === 7 ? cleanTip({ kind: 'bluete', at: 'anfang' }) : null });
+        verify(r, look, tag);
+        assert.ok(r.fan > 0 && r.svg.includes('faecher='), `${tag}: Fächer fehlt`);
+      }
 }
 
 // Aussparungen in Strängen: jede Form an jeder Vorlage; schwarzer Steg zum Rand und zwischen Löchern ≥ 0,5 mm

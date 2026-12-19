@@ -14,7 +14,7 @@ import { compose, applyKit } from './compose.js';
 import { render } from './render.js';
 import { makeSpine, roundSpine, SPINE_PRESETS } from './spine.js';
 import { drawAxis, axisLookVariant } from './axis.js';
-import { drawTip } from './tip.js';
+import { drawTip, petal, rays } from './tip.js';
 
 /** Lichter Abstand zwischen zwei schwarzen Flächen in mm. */
 const CLEAR = 0.3;
@@ -690,7 +690,7 @@ export function renderBody(o) {
   return o.mid && !o.single ? addMid(out, o.mid) : out;
 }
 
-function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false, tip = null }) {
+function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false, tip = null, fan = null }) {
   const p = parts || bodyLookVariant(look, seed);
   const spine = makeSpine(pts);
   if (look === 'band') return renderBand({ seed, p, spine, pts, gap, single, band, parts, quick });
@@ -706,6 +706,9 @@ function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.hueft
     f.polys = f.polys.map((q, i) => (i < f.strands ? q.map(([x, y]) => [near(x) ? -dx : x, y]) : q));
     f.dots = f.dots.filter(([x, , r]) => !near(x - r));
   }
+  // Blattfächer am Treffpunkt: nach dem Zurechtrücken an der Achse, als Verzierung hinter den Strängen
+  const fanLeaves = !single && fanOn(fan) ? placeFan(spine, fan, f, dx) : [];
+  f.polys.push(...fanLeaves);
   const body =
     f.polys.map((q, i) => (f.holes[i]?.length ? `<path fill-rule="evenodd" d="${pathOf(q, dx)}${f.holes[i].map((h) => pathOf(h, dx)).join('')}"/>` : `<path d="${pathOf(q, dx)}"/>`)).join('') +
     f.dots.map(([x, y, r]) => `<circle cx="${n(x + dx)}" cy="${n(y)}" r="${n(r)}"/>`).join('');
@@ -725,7 +728,8 @@ function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.hueft
   const info =
     `Körperform seed=${seed} look=${look} ${single ? 'eine Seite' : 'Paar'} abstand=${n(gap)}mm` +
     ` kurve=${JSON.stringify(roundSpine(pts))}${parts ? ' bausteine=' + JSON.stringify(parts) : ''}` +
-    (tipOn(tip) ? ` endstueck=${JSON.stringify(tip)}` : '');
+    (tipOn(tip) ? ` endstueck=${JSON.stringify(tip)}` : '') +
+    (!single && fanOn(fan) ? ` faecher=${JSON.stringify(fan)}` : '');
   const head = (vx, vw) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(vw)}mm" height="${n(H)}mm" viewBox="${n(vx)} ${n(y0 - pad)} ${n(vw)} ${n(H)}">` +
     `<desc>${info}</desc>`;
@@ -737,7 +741,7 @@ function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.hueft
   const area = [...shapes, ...dots.map(([x, y, r]) => Array.from({ length: 24 }, (_, k) => [x + r * Math.cos((k * Math.PI) / 12), y + r * Math.sin((k * Math.PI) / 12)]))];
   // Lage des Endstücks (für die Prüfung)
   const tipBox = f.tip?.length ? f.tip.flat().reduce(([a, b, c, d], [x, y]) => [Math.min(a, x + dx), Math.max(b, x + dx), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]) : null;
-  const out = { svg, width: W, height: H, fold: f.fold, tipBox, shapes, strands: f.strands, holes: f.holes.map((hs) => hs.map((q) => q.map(([x, y]) => [x + dx, y]))), dots, area };
+  const out = { svg, width: W, height: H, fold: f.fold, tipBox, fan: fanLeaves.length, shapes, strands: f.strands, holes: f.holes.map((hs) => hs.map((q) => q.map(([x, y]) => [x + dx, y]))), dots, area };
   if (!single) {
     // Druck: jede Seite für sich, mit der Mittelachse als dünner Passlinie
     const axis = `<path d="M0 ${n(y0 - pad)}V${n(y1 + pad)}" stroke="#000" stroke-width="0.2" stroke-dasharray="3 2"/>`;
@@ -747,6 +751,72 @@ function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.hueft
   return out;
 }
 
+// --- Blattfächer am Treffpunkt eines Paares -------------------------------------------
+
+const fanOn = (fan) => !!fan && fan.n > 0;
+
+/**
+ * Fächer aus Blättern auf der Mittelachse, auf Höhe des Kurvenendes, das der Achse näher liegt. Er öffnet sich in die
+ * Richtung, in die die Kurve dort weiterliefe (nach oben oder unten; fast waagerecht: nach unten). Gezeichnet wird nur
+ * die rechte Hälfte (an der Achse beschnitten), das Spiegelbild ergänzt sie. Der Fächer rückt so weit vom Treffpunkt
+ * ab, bis das mittlere Blatt 0,3 mm frei ist; andere Blätter, die etwas berühren würden, entfallen (samt Spiegelbild).
+ * @returns Blätter in den Koordinaten von f.polys (ohne dx)
+ */
+function placeFan(spine, fan, f, dx) {
+  const L = spine.length;
+  const ends = [[0, 1], [L, -1]].map(([s, inward]) => {
+    const e = spine.map([s, 0]);
+    const b = spine.map([s + inward * Math.min(2, L / 4), 0]);
+    return { e, t: [e[0] - b[0], e[1] - b[1]] };
+  });
+  const { e, t } = ends[0].e[0] <= ends[1].e[0] ? ends[0] : ends[1];
+  const dir = Math.abs(t[1]) > 0.2 * Math.hypot(t[0], t[1]) ? Math.sign(t[1]) : 1;
+  const base = (dir * Math.PI) / 2;
+  // Tinte beider Seiten
+  const ink = dotGrid(0.5);
+  const put = (x, y) => (ink.add(x, y), ink.add(-x, y));
+  for (const q of f.polys) boundary(q.map(([x, y]) => [x + dx, y])).forEach(([x, y]) => put(x, y));
+  for (const [x, y, r] of f.dots) boundary(Array.from({ length: 16 }, (_, k) => [x + dx + r * Math.cos((k * Math.PI) / 8), y + r * Math.sin((k * Math.PI) / 8)])).forEach(([u, v]) => put(u, v));
+  const free = (q) => !boundary(q).some(([x, y]) => ink.taken(x, y, CLEAR + SLACK));
+  const S = fan.size;
+  const A = 70; // halber Öffnungswinkel in Grad
+  const len0 = S * 0.5;
+  const kind = fan.shape === 'tropfen' ? 'drop' : 'leaf';
+  const want = S * (kind === 'drop' ? 0.16 : 0.12);
+  // Innenradius so groß, dass alle Blätter Platz haben und wenigstens 60 % der gewünschten Breite erreichen
+  let start = 0.6;
+  while (start < S * 0.4) {
+    const r = rays(fan.n, A, start, len0, kind, want);
+    if (r.angles.length >= fan.n && r.w >= want * 0.6) break;
+    start += 0.25;
+  }
+  for (let r0 = start; r0 <= S * 0.8; r0 += 0.25) {
+    const { angles, w } = rays(fan.n, A, r0, len0, kind, want);
+    const make = (wf) =>
+      angles
+        .filter((a) => a > -1e-9)
+        .map((a) => clipRight(petal([0, e[1]], base - dir * a, r0, len0 * (1 - (0.35 * a) / ((A * Math.PI) / 180)), w * wf, kind)))
+        .filter((q) => q.length > 2);
+    // Nachbarblätter verschieden lang: Lücke zwischen ihnen (auch zum Spiegelbild) nachmessen, sonst schmaler
+    const apart = (P, Q) => {
+      const g = dotGrid(0.5);
+      boundary(Q).forEach(([x, y]) => g.add(x, y));
+      return !boundary(P).some(([x, y]) => g.taken(x, y, 0.45));
+    };
+    const centre = angles.some((a) => Math.abs(a) < 1e-9); // mittleres Blatt auf der Achse (ungerade Zahl)
+    const spaced = (ls) => ls.every((q, i) => (i ? apart(q, ls[i - 1]) : centre || apart(q, q.map(([x, y]) => [-x, y]))));
+    let leaves = make(1);
+    for (let wf = 0.9; wf > 0.35 && !spaced(leaves); wf -= 0.1) leaves = make(wf);
+    if (!leaves.length || !free(leaves[0])) continue;
+    // Spiegelbild: berührt die Achse oder hält 0,3 mm Lücke
+    const ok = leaves.filter((q, i) => {
+      const m = Math.min(...q.map(([x]) => x));
+      return (i === 0 || free(q)) && (m < 0.01 || m >= CLEAR / 2 + 0.01);
+    });
+    return ok.map((q) => q.map(([x, y]) => [x - dx, y]));
+  }
+  return [];
+}
 /** Muster für den Look „Band“, wenn noch keins aus dem Reiter Band übernommen wurde. */
 export const BAND_DEFAULT = { seed: 1, style: 'geometric', complexity: 55, symmetric: true, strokeWidth: 0.5, opts: { weight: true }, kit: null, tile: 20 };
 

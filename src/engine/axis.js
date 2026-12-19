@@ -16,7 +16,7 @@ export const MAX_GROUPS = 4;
 export const AXIS_ELEMENTS = {
   tropfen: 'Tropfen', blatt: 'Blatt', raute: 'Raute', punkt: 'Punkt', punkte: 'drei Punkte', halbmond: 'Halbmond',
   bogen: 'Bogen', strich: 'Querstrich', tribal: 'Tribal', edelstein: 'Raute facettiert', kristall: 'Kristall',
-  kette: 'Kette (Strich, Punkt)',
+  kette: 'Kette (Strich, Punkt)', schale: 'Schale mit Punkten', herz: 'Herz aus zwei Schlaufen',
 };
 /** Elemente, die gewürfelt werden (Reihenfolge fest, sonst ändern sich alte Nummern). Tribal kommt am Ende dazu. */
 const ROLLED = ['tropfen', 'blatt', 'raute', 'punkt', 'punkte', 'halbmond', 'bogen', 'strich'];
@@ -77,6 +77,32 @@ let DROP_X = 0;
 for (let a = 0; a < Math.PI * 2; a += 0.001) DROP_X = Math.max(DROP_X, Math.sin(a) * Math.sin(a / 2));
 const circle = (cx, cy, r) => ring(32, (a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)]);
 
+
+/**
+ * Kleine Schleifen aus einem Umriss entfernen: An einer scharfen Wende (Spitze des Herzens) kreuzt sich die Innenkante
+ * des Strichs selbst und schließt ein winziges Dreieck Haut ein. Kreuzen sich zwei nicht benachbarte Kanten nah
+ * beieinander, entfallen die Punkte dazwischen und der Schnittpunkt kommt an ihre Stelle.
+ */
+function untangle(poly) {
+  const cut = (p, q, r, s) => {
+    const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]);
+    if (Math.abs(d) < 1e-12) return null;
+    const t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d;
+    const u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
+    return t > 0 && t < 1 && u > 0 && u < 1 ? [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])] : null;
+  };
+  let out = poly;
+  const span = Math.max(4, Math.floor(poly.length / 6));
+  for (let i = 0; i < out.length - 2; i++)
+    for (let j = i + 2; j < Math.min(out.length - 1, i + span); j++) {
+      const x = cut(out[i], out[i + 1], out[j], out[j + 1]);
+      if (x) {
+        out = [...out.slice(0, i + 1), x, ...out.slice(j + 1)];
+        break;
+      }
+    }
+  return out;
+}
 function element(kind, w, h) {
   switch (kind) {
     case 'tropfen':
@@ -142,6 +168,95 @@ function element(kind, w, h) {
       const H = bl + gap + 2 * r;
       const bar = ring(48, (a) => [(bw / 2) * Math.sin(a) * Math.abs(Math.sin(a)), -H / 2 + bl / 2 - (bl / 2) * Math.cos(a)]);
       return [bar, circle(0, H / 2 - r, r)];
+    }
+    case 'schale': {
+      // nach oben offener Bogen, an den Enden je ein Punkt, darin ein Tropfen (Spitze oben)
+      const R = Math.max(1.2, w / 2);
+      const lw = clamp(R * 0.16, MIN_LINE, 2);
+      const [t0, t1] = [25 * (Math.PI / 180), 155 * (Math.PI / 180)];
+      const thick = (t) => lw * (0.55 + 0.45 * Math.sin(Math.PI * ((t - t0) / (t1 - t0))));
+      const out = [];
+      for (let i = 0; i <= 40; i++) {
+        const t = lerp(t0, t1, i / 40);
+        out.push([R * Math.cos(t), R * Math.sin(t)]);
+      }
+      for (let i = 40; i >= 0; i--) {
+        const t = lerp(t0, t1, i / 40);
+        out.push([(R - thick(t)) * Math.cos(t), (R - thick(t)) * Math.sin(t)]);
+      }
+      const polys = [out];
+      // Punkte: auf dem Kreis weiter, mit 0,6 mm Abstand zum Ende des Bogens
+      const rd = clamp(R * 0.12, 0.4, 1.5);
+      const rm = R - (lw * 0.55) / 2;
+      const dt = (0.6 + rd + (lw * 0.55) / 2) / rm;
+      for (const t of [t0 - dt, t1 + dt]) polys.push(circle(rm * Math.cos(t), rm * Math.sin(t), rd));
+      // Tropfen in der Schale, 0,8 mm über dem Boden
+      const dh = (R - lw) * 0.8;
+      const dw = Math.max(MIN_W, dh * 0.5);
+      if (dh >= 2 * MIN_W && dw / 2 + 0.8 < (R - lw) * Math.cos(t0)) {
+        const yb = R - lw - 0.8;
+        polys.push(element('tropfen', dw, dh)[0].map(([x, y]) => [x, y + yb - dh / 2]));
+      }
+      return polys;
+    }
+    case 'herz': {
+      // ein Strich: von der Locke links über den linken Bogen zur Spitze unten, den rechten Bogen hinauf in die Locke rechts.
+      // Die Locken rollen sich innen ein; darin ein Tropfen, wenn Platz ist.
+      const sx = w / 32;
+      const sy = h / 30;
+      const lw = clamp(Math.min(w, h) * 0.07, MIN_LINE, 2.5);
+      // Zu klein für Innenraum (Haut darin liefe zu): gefülltes Herz
+      if (Math.min(w, h) < 3.5)
+        return [Array.from({ length: 64 }, (_, i) => {
+          const t = (2 * Math.PI * i) / 64;
+          return [16 * Math.sin(t) ** 3 * sx, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sy + 2 * sy];
+        })];
+      const half = [];
+      // rechte Hälfte der Herzkurve von unten (t = π) bis kurz vor die Kerbe oben
+      // Ende vor der Kerbe so wählen, dass die Bögen dort 0,5 mm Abstand zur Mitte halten (kleine Herzen)
+      let tEnd = 0.55;
+      while (tEnd < 1.4 && 16 * Math.sin(tEnd) ** 3 * sx < 0.25 + lw / 2) tEnd += 0.02;
+      for (let i = 0; i <= 60; i++) {
+        const t = lerp(Math.PI, tEnd, i / 60);
+        half.push([16 * Math.sin(t) ** 3 * sx, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sy + 2 * sy]);
+      }
+      // Locke: weiter in der Laufrichtung, dann nach innen-unten einrollen
+      const [a, b] = [half[half.length - 2], half[half.length - 1]];
+      let ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const rc = Math.max(lw * 1.6, Math.min(w, h) * 0.12);
+      let [x, y] = b;
+      // Kleine Herzen: Locke weniger weit einrollen, sonst läuft die Haut darin zu (Innenraum ≥ 0,8 mm)
+      const turn = 2 * rc * 0.55 - lw >= 1.2 ? 1.25 * Math.PI : 0.7 * Math.PI;
+      for (let i = 1; i <= 30; i++) {
+        ang -= turn / 30; // gegen den Uhrzeigersinn auf dem Bildschirm: nach links, dann nach unten
+        const r = rc * (1 - 0.45 * (i / 30));
+        x += Math.cos(ang) * ((r * turn) / 30);
+        y += Math.sin(ang) * ((r * turn) / 30);
+        half.push([x, y]);
+      }
+      // Die Locken dürfen sich in der Mitte nicht näher als 0,5 mm kommen: Ende der Locke kürzen
+      while (half.length > 62 && half[half.length - 1][0] < 0.25 + lw * 0.3) half.pop();
+      const left = half.slice(1).reverse().map(([u, v]) => [-u, v]);
+      const path = [...left, ...half];
+      const N = path.length - 1;
+      const mid = N / 2;
+      // dick an den Bögen, schmal unten und an den Locken
+      const wAt = (q) => {
+        const d = Math.abs(q * N - mid) / mid; // 0 unten, 1 an den Enden
+        return lw * (d < 0.12 ? 0.55 + (0.45 * d) / 0.12 : d > 0.75 ? Math.max(0.25, 1 - (d - 0.75) / 0.25 * 0.75) : 1);
+      };
+      const polys = [untangle(taperStroke(path, wAt, ['spitz', 'spitz']))];
+      // Tropfen innen, so groß, dass er 0,6 mm Abstand zum Strich hält
+      const rim = path.map((q, i) => [q, wAt(i / N) / 2]);
+      for (let dh = h * 0.3; dh >= 2 * MIN_W; dh *= 0.85) {
+        const dw = Math.max(MIN_W, dh * 0.5);
+        const drop = element('tropfen', dw, dh)[0].map(([u, v]) => [u, v + h * 0.12]);
+        if (drop.every(([u, v]) => rim.every(([[px, py], r]) => Math.hypot(u - px, v - py) - r >= 0.6))) {
+          polys.push(drop);
+          break;
+        }
+      }
+      return polys;
     }
     default:
       return [];

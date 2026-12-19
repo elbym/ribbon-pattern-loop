@@ -22,10 +22,12 @@ sie für eine S-Form. Looks: feine Linien, breite Stränge (mit Unterbrechung, P
 (Federstriche), Band: das Muster aus dem Reiter „Band“ entlang der Kurve gebogen, mit spitzen, runden oder geraden Enden,
 und Tribal: eine Mittellinie mit sichelförmigen Dornen oder Schlaufen, gespiegelt, versetzt oder einseitig.
 Bei allen Strang-Looks (außer „Band“) kann ein Ende statt spitz auszulaufen in einem Endstück beginnen: Blüte, Lotus,
-Knospe, Flamme, Locke, Punktrosette, Gabel (Geweih) oder Anhänger (Kette mit Kristall), wahlweise mit Punkten außen. Das Endstück bleibt beim Neu-Würfeln erhalten.
+Knospe, Flamme, Locke, Punktrosette, Gabel (Geweih), Anhänger (Kette mit Kristall), Ranke (Wellenlinie mit Blättern und
+Locke) oder Krone (Raute mit Tropfen und Strahl), wahlweise mit Punkten außen. Das Endstück bleibt beim Neu-Würfeln erhalten.
+Bei Paaren kann am Treffpunkt der beiden Linien ein Blattfächer auf der Mittelachse sitzen (spitze Blätter oder Tropfen).
 Der Look „Achse“ setzt Gruppen kleiner Ornamente senkrecht auf die Mittelachse (Nabel, Brustbein, Wirbelsäule): Tropfen,
 Blätter, Rauten, Punkte, Halbmonde, Bögen, Querstriche, Tribal (Mittellinie mit gespiegelten Dornen), facettierte
-Rauten, Kristalle und Ketten aus Strich und Punkt, dazu Spitzen
+Rauten, Kristalle, Ketten aus Strich und Punkt, Schalen mit Punkten und Herzen aus zwei Schlaufen, dazu Spitzen
 und seitliche Ausläufer. Mit „Mitte dazu“ kommt so
 eine Achse mit eigener Nummer zwischen die Hälften eines Paares; die Anfasser in der Vorschau verschieben Lücken und Lage.
 Im Baukasten des Bandes gibt es dafür zusätzlich die Trennlinie „Balken mit Aussparungen“ und Punkte als Raute.

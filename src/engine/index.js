@@ -27,5 +27,6 @@ export function generate({ seed, style, complexity, symmetric, length, repeats, 
 export { limb } from './limb.js';
 export { renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS } from './lily.js';
 export { renderBody, bodyLookVariant, BODY_LOOKS, BODY_PARAMS, MID_Y } from './body.js';
+export { TIP_KINDS, TIP_DEFAULT } from './tip.js';
 export { axisLookVariant, AXIS_ELEMENTS, MAX_GROUPS } from './axis.js';
 export { SPINE_PRESETS, FRAME, makeSpine, smoothSpine, scaleSpine, splitSpine, joinSpine, cleanSpine, roundSpine, presetGap } from './spine.js';

@@ -14,6 +14,7 @@ import { compose, applyKit } from './compose.js';
 import { render } from './render.js';
 import { makeSpine, roundSpine, SPINE_PRESETS } from './spine.js';
 import { drawAxis, axisLookVariant } from './axis.js';
+import { drawTip } from './tip.js';
 
 /** Lichter Abstand zwischen zwei schwarzen Flächen in mm. */
 const CLEAR = 0.3;
@@ -154,11 +155,74 @@ function boundary(poly, step = 0.2) {
   return out;
 }
 
+// --- Endstück ----------------------------------------------------------------------
+
+const tipOn = (tip) => !!tip && tip.kind !== 'none';
+/** Breite von Strang 1 am Endstück: läuft nicht spitz aus, sondern bleibt mindestens so breit (Stiel). */
+const stemWidth = (w1, tip) => Math.min(w1, Math.max(0.6, Math.min(0.4 * w1, tip.size * 0.12)));
+/** Liegt die Stelle t (0 … 1 entlang des Strangs) auf der Seite des Endstücks? */
+const tipSide = (t, peak, tip) => (tip.at === 'anfang' ? t < peak : t >= peak);
+
+/**
+ * Setzt das Endstück an Strang 1 (Abtastwerte smp, Ende je nach tip.at), starr in Richtung der Kurve am Strangende.
+ * core muss frei von allen anderen Strängen sein (sonst kleiner probiert), und von Strang 1 außer am Übergang;
+ * free-Teile, die irgendwem näher als 0,3 mm kämen, entfallen.
+ * @param stem  Umriss von Strang 1 (Endkoordinaten)
+ * @param other andere Flächen, die schon stehen (Endkoordinaten)
+ * @returns {{ core, free }} in Endkoordinaten
+ */
+function placeTip(spine, tip, smp, stem, other) {
+  const ende = tip.at !== 'anfang';
+  const q = ende ? smp[smp.length - 1] : smp[0];
+  const { t, n: nn } = spine.at(q[0]);
+  const P = spine.map([q[0], q[4]]);
+  const dir = ende ? 1 : -1;
+  const tr = (poly) => poly.map(([u, v]) => [P[0] + dir * u * t[0] + v * nn[0], P[1] + dir * u * t[1] + v * nn[1]]);
+  const otherGrid = dotGrid(0.5);
+  other.forEach((o) => boundary(o).forEach(([x, y]) => otherGrid.add(x, y)));
+  const stemGrid = dotGrid(0.5);
+  boundary(stem).forEach(([x, y]) => stemGrid.add(x, y));
+  const J = Math.max(0.75 * q[3], 0.5) + 1.2; // Übergang: hier dürfen sich Strang und Endstück berühren
+  const d = CLEAR + SLACK;
+  for (let sc = 1; sc > 0.45; sc *= 0.8) {
+    const f = drawTip({ ...tip, size: tip.size * sc }, q[3]);
+    const core = f.core.map(tr);
+    const bad = core.some((c) =>
+      boundary(c).some(([x, y]) => {
+        if (otherGrid.taken(x, y, d) || other.some((o) => pointInPoly(x, y, o))) return true;
+        if (Math.hypot(x - P[0], y - P[1]) < J) return false;
+        return stemGrid.taken(x, y, d) || pointInPoly(x, y, stem);
+      })
+    );
+    if (bad) continue;
+    const ink = dotGrid(0.5);
+    const all = [stem, ...other, ...core];
+    all.forEach((o) => boundary(o).forEach(([x, y]) => ink.add(x, y)));
+    // Spiegelbildliche Teile (gleiches u, v gespiegelt) nur gemeinsam, sonst wird das Endstück schief
+    const groups = new Map();
+    for (const raw of f.free) {
+      const [cu, cv] = raw.reduce(([a, b], [u, v]) => [a + u / raw.length, b + v / raw.length], [0, 0]);
+      const key = `${cu.toFixed(2)},${Math.abs(cv).toFixed(2)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(tr(raw));
+    }
+    const free = [];
+    for (const g of groups.values()) {
+      const pts = g.map((poly) => boundary(poly));
+      const fits = g.every((poly, i) => !pts[i].some(([x, y]) => ink.taken(x, y, d)) && !all.some((o) => pointInPoly(...poly[0], o) || pointInPoly(...o[0], poly)));
+      if (!fits) continue;
+      g.forEach((poly, i) => (pts[i].forEach(([x, y]) => ink.add(x, y)), all.push(poly), free.push(poly)));
+    }
+    return { core, free };
+  }
+  return { core: [], free: [] };
+}
+
 /**
  * Zeichnet die rechte Seite.
  * @returns {{ polys: [[x,y]][] (Stränge zuerst, Feld strands = Anzahl), dots: [x,y,r][], fold: boolean }}
  */
-function drawBody(spine, p) {
+function drawBody(spine, p, tip = null) {
   const L = spine.length;
   const count = Math.max(1, Math.min(MAX_STRANDS, p.count));
   const kAt = (s) => spine.at(s).k;
@@ -180,7 +244,8 @@ function drawBody(spine, p) {
     for (let j = 0; j <= steps; j++) {
       const s = s0 + ((s1 - s0) * j) / steps;
       const yc = p['y' + i] * (1 + p.fan * ((2 * s) / L - 1));
-      const w = p['w' + i] * profile(j / steps, p);
+      let w = p['w' + i] * profile(j / steps, p);
+      if (i === 1 && tipOn(tip) && tipSide(j / steps, p.peak, tip)) w = Math.max(w, stemWidth(p.w1, tip));
       smp.push([s, yc - w / 2, yc + w / 2, w, yc]); // Ränder (werden angepasst), Breite und Mitte bleiben
     }
     strands.push({ i, smp, touches: new Set() });
@@ -218,6 +283,7 @@ function drawBody(spine, p) {
   const pieces = []; // [Strang, Abtastwerte, Enden]
   for (const [k, st] of strands.entries()) {
     const ends = [p.endA, p.endB];
+    if (st.i === 1 && tipOn(tip)) ends[tip.at === 'anfang' ? 0 : 1] = 'gerade'; // endet im Endstück
     if (k !== main || !p.cutBlocks) {
       pieces.push([st, st.smp, ends]);
       continue;
@@ -306,10 +372,23 @@ function drawBody(spine, p) {
   const placed = keep.map((k) => polys[k]);
   const placedHoles = keep.map((k) => holes[k]);
 
+  // 4b. Endstück an Strang 1: Teile am Strang zählen als Stränge, Blätter und Punkte als Verzierung
+  let tipFree = [];
+  let tipAll = [];
+  const first = keep.filter((k) => owner[k] === 1);
+  if (tipOn(tip) && first.length) {
+    const piece = first[tip.at === 'anfang' ? 0 : first.length - 1];
+    const t = placeTip(spine, tip, strands[0].smp, polys[piece], keep.filter((k) => k !== piece).map((k) => polys[k]));
+    placed.push(...t.core);
+    placedHoles.push(...t.core.map(() => []));
+    tipFree = t.free;
+    tipAll = [...t.core, ...t.free];
+  }
+
   // 5. Verzierungen: nur wo 0,3 mm frei sind
   const ink = dotGrid(0.5);
-  placed.forEach((poly) => boundary(poly).forEach(([x, y]) => ink.add(x, y)));
-  const inside = (x, y) => placed.some((poly) => pointInPoly(x, y, poly));
+  [...placed, ...tipFree].forEach((poly) => boundary(poly).forEach(([x, y]) => ink.add(x, y)));
+  const inside = (x, y) => [...placed, ...tipFree].some((poly) => pointInPoly(x, y, poly));
   const extra = [];
   const dots = [];
   const tryPoly = (straight) => {
@@ -377,7 +456,7 @@ function drawBody(spine, p) {
       tryPoly(taperStroke(pts, (u) => wH * (u < 0.6 ? 1 : (1 - u) / 0.4), ['gerade', 'spitz']));
     });
   }
-  if (p.bars > 0) {
+  if (p.bars > 0 && !(tipOn(tip) && tip.at === 'ende' && strands[main].i === 1)) { // nicht ins Endstück
     const yc = (ms[ms.length - 1][1] + ms[ms.length - 1][2]) / 2;
     const [bw, bl] = [0.6, 3.5];
     for (let k = 0; k < p.bars; k++) {
@@ -399,11 +478,12 @@ function drawBody(spine, p) {
     for (const st of strands) {
       const o = st.smp;
       const [f, l] = [o[0], o[o.length - 1]];
-      if (p.endA === 'spitz') tryDot(f[0] - (CLEAR + 0.8 + r), (f[1] + f[2]) / 2, r);
-      if (p.endB === 'spitz') tryDot(l[0] + CLEAR + 0.8 + r, (l[1] + l[2]) / 2, r);
+      const own = st.i === 1 && tipOn(tip) ? tip.at : null; // dort sitzt das Endstück
+      if (p.endA === 'spitz' && own !== 'anfang') tryDot(f[0] - (CLEAR + 0.8 + r), (f[1] + f[2]) / 2, r);
+      if (p.endB === 'spitz' && own !== 'ende') tryDot(l[0] + CLEAR + 0.8 + r, (l[1] + l[2]) / 2, r);
     }
   }
-  return { polys: [...placed, ...extra], holes: placedHoles, strands: placed.length, dots, fold };
+  return { polys: [...placed, ...tipFree, ...extra], holes: placedHoles, strands: placed.length, dots, fold, tip: tipAll };
 }
 
 // --- Look „Tribal“ -----------------------------------------------------------------
@@ -429,7 +509,7 @@ function fitsCircle(poly, r) {
  * näher als 0,3 mm kämen, werden gekürzt; die dicksten Stellen kommen zuerst dran und werden deshalb am längsten.
  * Mittellinie und Dornen zählen als Stränge (dürfen sich berühren), Punkte als Verzierung.
  */
-export function drawTribal(spine, p) {
+export function drawTribal(spine, p, tip = null) {
   const L = spine.length;
   let fold = false;
   const mapPt = ([s, y]) => {
@@ -444,16 +524,23 @@ export function drawTribal(spine, p) {
   const steps = Math.max(2, Math.round(L / DS));
   const smp = [];
   for (let j = 0; j <= steps; j++) {
-    const w = W * profile(j / steps, p);
+    let w = W * profile(j / steps, p);
+    if (tipOn(tip) && tipSide(j / steps, p.peak, tip)) w = Math.max(w, stemWidth(W, tip));
     smp.push([(L * j) / steps, -w / 2, w / 2, w, 0]);
   }
   /** halbe Breite der Mittellinie an der Stelle s (0 außerhalb) */
   const half = (s) => (s < 0 || s > L ? 0 : smp[Math.round((s / L) * steps)][3] / 2);
-  const core = mapAll(outline(smp, [p.endA, p.endB], p.slant));
+  const ends = [p.endA, p.endB];
+  if (tipOn(tip)) ends[tip.at === 'anfang' ? 0 : 1] = 'gerade'; // endet im Endstück
+  const core = mapAll(outline(smp, ends, p.slant));
   const polys = [core];
-  const ink = dotGrid(0.5); // Ränder der Dornen
+  const ink = dotGrid(0.5); // Ränder der Dornen (und des Endstücks)
   const all = dotGrid(0.5); //  Ränder von allem (für Punkte)
   boundary(core).forEach(([x, y]) => all.add(x, y));
+  // Endstück zuerst: die Dornen weichen ihm aus
+  const t = tipOn(tip) ? placeTip(spine, tip, smp, core, []) : { core: [], free: [] };
+  polys.push(...t.core);
+  for (const q of [...t.core, ...t.free]) boundary(q).forEach(([x, y]) => (ink.add(x, y), all.add(x, y)));
 
   // Lage der Dornen: gleichmäßig, wo die Mittellinie mindestens ein Viertel ihrer Breite hat
   let [sa, sb] = [0, L];
@@ -566,6 +653,8 @@ export function drawTribal(spine, p) {
     if (tip) tips.push(tip);
   }
 
+  const strands = polys.length;
+  polys.push(...t.free);
   // Punkte hinter den Spitzen
   const dots = [];
   if (p.thornDots === 'spitzen') {
@@ -580,7 +669,7 @@ export function drawTribal(spine, p) {
       dots.push([x, y, r]);
     }
   }
-  return { polys, holes: [], strands: polys.length, dots, fold };
+  return { polys, holes: [], strands, dots, fold, tip: [...t.core, ...t.free] };
 }
 
 // --- SVG ---------------------------------------------------------------------------
@@ -601,11 +690,11 @@ export function renderBody(o) {
   return o.mid && !o.single ? addMid(out, o.mid) : out;
 }
 
-function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false }) {
+function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.huefte.pts, gap = BODY_PARAMS.gap.def, single = false, band = BAND_DEFAULT, quick = false, tip = null }) {
   const p = parts || bodyLookVariant(look, seed);
   const spine = makeSpine(pts);
   if (look === 'band') return renderBand({ seed, p, spine, pts, gap, single, band, parts, quick });
-  const f = look === 'tribal' ? drawTribal(spine, p) : drawBody(spine, p);
+  const f = look === 'tribal' ? drawTribal(spine, p, tip) : drawBody(spine, p, tip);
 
   // Mittelachse: Beide Hälften berühren sich oder lassen 0,3 mm Platz (Lücke = 2 · Abstand zur Achse).
   // Stränge, die näher als 0,15 mm herankommen, werden dort an die Achse gezogen (laufen mit dem Spiegelbild
@@ -635,7 +724,8 @@ function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.hueft
   const H = y1 - y0 + 2 * pad;
   const info =
     `Körperform seed=${seed} look=${look} ${single ? 'eine Seite' : 'Paar'} abstand=${n(gap)}mm` +
-    ` kurve=${JSON.stringify(roundSpine(pts))}${parts ? ' bausteine=' + JSON.stringify(parts) : ''}`;
+    ` kurve=${JSON.stringify(roundSpine(pts))}${parts ? ' bausteine=' + JSON.stringify(parts) : ''}` +
+    (tipOn(tip) ? ` endstueck=${JSON.stringify(tip)}` : '');
   const head = (vx, vw) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(vw)}mm" height="${n(H)}mm" viewBox="${n(vx)} ${n(y0 - pad)} ${n(vw)} ${n(H)}">` +
     `<desc>${info}</desc>`;
@@ -645,7 +735,9 @@ function renderPair({ seed, look, parts = null, spine: pts = SPINE_PRESETS.hueft
   const shapes = f.polys.map((q) => q.map(([x, y]) => [x + dx, y]));
   const dots = f.dots.map(([x, y, r]) => [x + dx, y, r]);
   const area = [...shapes, ...dots.map(([x, y, r]) => Array.from({ length: 24 }, (_, k) => [x + r * Math.cos((k * Math.PI) / 12), y + r * Math.sin((k * Math.PI) / 12)]))];
-  const out = { svg, width: W, height: H, fold: f.fold, shapes, strands: f.strands, holes: f.holes.map((hs) => hs.map((q) => q.map(([x, y]) => [x + dx, y]))), dots, area };
+  // Lage des Endstücks (für die Prüfung)
+  const tipBox = f.tip?.length ? f.tip.flat().reduce(([a, b, c, d], [x, y]) => [Math.min(a, x + dx), Math.max(b, x + dx), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]) : null;
+  const out = { svg, width: W, height: H, fold: f.fold, tipBox, shapes, strands: f.strands, holes: f.holes.map((hs) => hs.map((q) => q.map(([x, y]) => [x + dx, y]))), dots, area };
   if (!single) {
     // Druck: jede Seite für sich, mit der Mittelachse als dünner Passlinie
     const axis = `<path d="M0 ${n(y0 - pad)}V${n(y1 + pad)}" stroke="#000" stroke-width="0.2" stroke-dasharray="3 2"/>`;

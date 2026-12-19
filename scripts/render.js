@@ -4,9 +4,10 @@
 // Stil "feder" rendert Einzelfedern in allen Looks: npm run render -- feder 4 1
 // Stil "lilie" rendert Lilien in allen Looks:        npm run render -- lilie 4 1
 // Stil "koerper" rendert Körperformen (Paar) in allen Looks, Kurven-Vorlage wechselt je Nummer: npm run render -- koerper 5 1
+// Stil "endstueck" rendert jedes Endstück an den Strang-Looks (Ende/Anfang im Wechsel): npm run render -- endstueck 2 1
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { generate, describe, renderFeather, LOOKS, renderLily, LILY_LOOKS, lilySliders, renderBody, BODY_LOOKS, SPINE_PRESETS, presetGap } from '../src/engine/index.js';
+import { generate, describe, renderFeather, LOOKS, renderLily, LILY_LOOKS, lilySliders, renderBody, BODY_LOOKS, SPINE_PRESETS, presetGap, TIP_KINDS, TIP_DEFAULT } from '../src/engine/index.js';
 
 // Optional 4. Argument: Optionen, kommagetrennt, z. B. weight,echo,organic  (oder "all", "-" = keine)
 // Optional 5. und 6. Argument: Länge in mm und Dichte, z. B. npm run render -- lace 4 1 all 550 22
@@ -25,6 +26,18 @@ function save(name, svg) {
 
 for (let i = 0; i < +count; i++) {
   const seed = +start + i;
+  if (style === 'endstueck') {
+    const keys = Object.keys(SPINE_PRESETS);
+    const pk = keys[i % keys.length];
+    for (const kind of Object.keys(TIP_KINDS).filter((k) => k !== 'none'))
+      for (const look of ['fein', 'breit', 'fahne', 'tribal']) {
+        const tip = { ...TIP_DEFAULT, kind, at: i % 2 ? 'anfang' : 'ende', dots: i % 2 ? 'none' : 'aussen' };
+        const { svg, width, height } = renderBody({ seed, look, spine: SPINE_PRESETS[pk].pts, gap: presetGap(pk, 280), tip });
+        save(`out/endstueck-${kind}-${look}-${pk}-${seed}`, svg);
+        console.log(`out/endstueck-${kind}-${look}-${pk}-${seed}`, `${width.toFixed(1)} × ${height.toFixed(1)} mm`);
+      }
+    continue;
+  }
   if (style === 'koerper') {
     const keys = Object.keys(SPINE_PRESETS);
     const pk = keys[i % keys.length];

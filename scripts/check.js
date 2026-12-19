@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
 import { stipple, hatchIn, pointInPoly, CUTOUTS } from '../src/engine/geom.js';
-import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
+import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, cleanTip, TIP_KINDS, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
 
 const numbers = (s) => (s.match(/-?\d+\.?\d*/g) || []).map(Number);
 const body = (svg) => svg.replace(/<desc>.*?<\/desc>/s, '');
@@ -237,13 +237,7 @@ function islands(shapes, tag) {
     return out;
   };
   const box = (pts) => pts.reduce(([x0, x1, y0, y1], [x, y]) => [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)], [Infinity, -Infinity, Infinity, -Infinity]);
-  for (const look of Object.keys(BODY_LOOKS))
-    for (const [key, pr] of Object.entries(SPINE_PRESETS))
-      for (let seed = 1; seed <= 6; seed++) {
-        const v = bodyLookVariant(look, seed);
-        for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v, look)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
-        const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 });
-        const tag = `Körper ${look}/${key}/${seed}`;
+  const verify = (r, look, tag) => {
         assert.ok(!r.fold && !/NaN|Infinity/.test(r.svg), `${tag}: kaputt`);
         assert.ok(!/#(?!000\b)[0-9a-f]{3,6}|white|#fff/i.test(body(r.svg)), `${tag}: nicht nur Schwarz`);
         const shapes = [
@@ -293,7 +287,33 @@ function islands(shapes, tag) {
         }
         // Inhalt jeder Form liegt in keiner anderen (ganz eingeschlossene Formen hätten keinen nahen Rand)
         for (const [i, A] of shapes.entries()) if (!A.strand) for (const B of shapes) if (B.poly && B !== A) assert.ok(!pointInPoly(...A.pts[0], B.poly), `${tag}: Form ${i} liegt in einer anderen`);
+  };
+  for (const look of Object.keys(BODY_LOOKS))
+    for (const [key, pr] of Object.entries(SPINE_PRESETS))
+      for (let seed = 1; seed <= 6; seed++) {
+        const v = bodyLookVariant(look, seed);
+        for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v, look)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
+        verify(renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 }), look, `Körper ${look}/${key}/${seed}`);
       }
+  // Endstücke: jede Art an jedem Strang-Look, beide Enden, klein und groß. Ohne Endstück bleibt alles wie vorher (oben).
+  // Hautinseln auch hier prüfen (Locke, Kelch des Lotus).
+  const kinds = Object.keys(TIP_KINDS).filter((k) => k !== 'none');
+  for (const kind of kinds)
+    for (const look of ['fein', 'breit', 'fahne', 'tribal'])
+      for (const [key, pr] of Object.entries(SPINE_PRESETS))
+        for (let seed = 1; seed <= 2; seed++) {
+          const tip = cleanTip({ kind, at: seed % 2 ? 'ende' : 'anfang', size: seed % 2 ? 14 : 30, n: seed % 2 ? 7 : 12, dots: 'aussen', side: seed % 2 ? 'plus' : 'minus' });
+          const tag = `Endstück ${kind}/${look}/${key}/${seed}`;
+          const r = renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25, tip });
+          verify(r, look, tag);
+          assert.ok(r.svg.includes('endstueck='), `${tag}: fehlt in <desc>`);
+          assert.ok(r.tipBox, `${tag}: Endstück fehlt`);
+          // Hautinseln nur rund ums Endstück (Locke, Kelch des Lotus); das ganze Paar wäre zu langsam
+          const [bx0, bx1, by0, by1] = r.tipBox.map((v, i) => v + (i % 2 ? 3 : -3));
+          const nearTip = r.shapes.filter((q) => q.some(([x, y]) => x > bx0 && x < bx1 && y > by0 && y < by1));
+          const clip = (q) => q.map(([x, y]) => [Math.max(bx0, Math.min(bx1, x)), Math.max(by0, Math.min(by1, y))]);
+          islands(nearTip.map((q) => ({ pts: clip(q), poly: clip(q) })), tag);
+        }
 }
 
 // Aussparungen in Strängen: jede Form an jeder Vorlage; schwarzer Steg zum Rand und zwischen Löchern ≥ 0,5 mm

@@ -12,6 +12,7 @@ import { n } from './svg.js';
 import { CUTOUTS } from './geom.js';
 import { MAX_STRANDS } from './body.js';
 import { MAX_GROUPS, AXIS_ELEMENTS } from './axis.js';
+import { TIP_KINDS, TIP_DEFAULT } from './tip.js';
 
 const bool = (label, def = false) => ({ type: 'bool', label, def });
 const pick = (label, options, def = Object.keys(options)[0]) => ({ type: 'pick', label, options, def });
@@ -399,6 +400,20 @@ export const BODY_PARTS = {
 };
 /** Bausteine prüfen; Look „Achse“ hat eigene (AXIS_PARTS). */
 export const cleanBody = (raw, look) => (look === 'achse' ? cleanAxis(raw) : cleanAll(BODY_PARTS, raw));
+
+/** Endstück einer Körperlinie (eigener Zustand, hängt nicht an der Nummer; im Link als kt). */
+export const TIP_PARTS = {
+  kind: pick('Endstück', TIP_KINDS, TIP_DEFAULT.kind),
+  at: pick('Endstück sitzt', { ende: 'am Ende', anfang: 'am Anfang' }, TIP_DEFAULT.at),
+  size: num('Größe des Endstücks in mm', 3, 40, 0.5, TIP_DEFAULT.size),
+  n: num('Blätter / Teile', 1, 12, 1, TIP_DEFAULT.n),
+  dots: pick('Punkte', { none: 'keine', aussen: 'außen dazu' }, TIP_DEFAULT.dots),
+  side: pick('Locke rollt sich', { plus: 'nach rechts', minus: 'nach links' }, TIP_DEFAULT.side),
+};
+export const cleanTip = (raw) => cleanAll(TIP_PARTS, raw);
+/** Regler zum gewählten Endstück (ohne die Wahl selbst, die steht als Knöpfe darüber). */
+export const tipPartsFor = (kind) =>
+  Object.fromEntries(Object.entries(TIP_PARTS).filter(([k]) => k !== 'kind' && kind !== 'none' && (k !== 'side' || kind === 'locke')));
 
 /** Bausteine einer Achse (Look „Achse“ und „Mitte dazu“), je Gruppe mit Nummer. */
 export const AXIS_PARTS = {

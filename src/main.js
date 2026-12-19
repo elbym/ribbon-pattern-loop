@@ -1,5 +1,5 @@
 // Oberfläche: verbindet Regler mit der Engine. Zustand liegt in `state` und im URL-Hash.
-import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, cleanBand, bodyLookVariant, axisLookVariant, cleanAxis, AXIS_PARTS, axisPartsFor, MID_Y, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
+import { generate, bend, printPages, describe, compose, STYLES, GARTER_PRESETS, OPTIONS, FORMS, formsIn, randomSeed, renderFeather, FEATHER_PARAMS, featherSliders, LOOKS, cleanKit, kitFrom, cleanFeather, featherPartsOf, lookVariant, renderLily, lilyLookVariant, lilySliders, LILY_PARAMS, LILY_LOOKS, LILY_PARTS, cleanLily, renderBody, cleanBand, bodyLookVariant, axisLookVariant, cleanAxis, AXIS_PARTS, axisPartsFor, MID_Y, BODY_LOOKS, BODY_PARAMS, bodyPartsFor, cleanBody, cleanTip, tipPartsFor, TIP_KINDS, SPINE_PRESETS, makeSpine, scaleSpine, cleanSpine, roundSpine, presetGap, PAGE } from './engine/index.js';
 import { createAxisEdit } from './axis-edit.js';
 import { createSpineEdit } from './spine-edit.js';
 import { createEditor } from './editor.js';
@@ -46,7 +46,7 @@ const pushState = () => {
   const snap =
     mode === 'feder' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, width: s.width, density: s.density, eye: s.eye }
     : mode === 'lilie' ? { seed: s.seed, parts: s.parts, look: s.look, curve: s.curve, bloom: s.bloom, turn: s.turn, open: s.open }
-    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single, band: s.band, mid: s.mid, midSeed: s.midSeed, midParts: s.midParts, midY: s.midY }
+    : mode === 'koerper' ? { seed: s.seed, parts: s.parts, look: s.look, spine: s.spine, preset: s.preset, gap: s.gap, hip: s.hip, single: s.single, band: s.band, mid: s.mid, midSeed: s.midSeed, midParts: s.midParts, midY: s.midY, tip: s.tip }
     : { seed: s.seed, style: s.style, kit: s.kit };
   histories[mode].push(structuredClone(snap));
   if (histories[mode].length > 50) histories[mode].shift();
@@ -331,7 +331,7 @@ function newSeed(seed) {
   update();
   resetKit();
 }
-const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : mode === 'koerper' ? (drawBodyKit(), drawMidKit()) : kit.reset());
+const resetKit = () => (mode === 'feder' ? drawFeatherKit() : mode === 'lilie' ? drawLilyKit() : mode === 'koerper' ? (drawBodyKit(), drawMidKit(), drawTipKit()) : kit.reset());
 
 $('seed').addEventListener('change', (e) => {
   const v = parseInt(e.target.value, 10);
@@ -581,6 +581,25 @@ function axisSet(parts, k, v) {
     Object.assign(out, { ['n' + i]: 1, ['s' + i]: Math.max(50, parts['s' + i]), ['r' + i]: 1, ['f' + i]: 1, ['t' + i]: 0, ['tn' + i]: Math.max(4, parts['tn' + i]), ['tl' + i]: Math.max(20, parts['tl' + i]), ['tw' + i]: Math.max(3, parts['tw' + i]) });
   return out;
 }
+// Endstück an einem Ende der Linie: eigener Zustand, bleibt beim Neu-Würfeln und beim Wechsel des Looks
+for (const [key, label] of Object.entries(TIP_KINDS)) {
+  const b = document.createElement('button');
+  b.className = 'chip';
+  b.type = 'button';
+  b.textContent = label;
+  b.dataset.tip = key;
+  b.addEventListener('click', () => {
+    if (key === body.tip.kind) return;
+    pushState();
+    body.tip = { ...body.tip, kind: key };
+    update();
+    drawTipKit();
+  });
+  $('kTips').append(b);
+}
+function drawTipKit() {
+  refill($('kTipKit'), controls(tipPartsFor(body.tip.kind), body.tip, (k, v, done) => step(() => (body.tip = { ...body.tip, [k]: v }), done), 'kt'));
+}
 // „Mitte dazu“: Achse mit eigener Nummer und eigenen Bausteinen
 function drawMidKit() {
   const parts = midParts();
@@ -757,6 +776,11 @@ function updateBody() {
     ? 'Die Anfasser in der Vorschau nach oben oder unten ziehen: ändert die Lücken zwischen den Gruppen.'
     : 'Den Anfasser neben der Mitte nach oben oder unten ziehen: verschiebt die Mitte (die übrigen ändern die Lücken).';
   $('kMidAll').hidden = axis || body.single;
+  $('kTipAll').hidden = axis || body.look === 'band';
+  for (const c of document.querySelectorAll('.chip[data-tip]')) {
+    c.classList.toggle('on', c.dataset.tip === body.tip.kind);
+    c.setAttribute('aria-pressed', c.dataset.tip === body.tip.kind);
+  }
   $('kMidBox').hidden = !body.mid;
   $('kMid').checked = body.mid;
   $('kMidYOut').textContent = `${body.midY > 0 ? '+' : ''}${body.midY} mm`;
@@ -870,6 +894,7 @@ const bodyParams = () => ({
   ...(body.mid ? { kmid: 1 } : {}),
   kmseed: body.midSeed, kmy: body.midY,
   ...(body.midParts ? { kmb: packJson(body.midParts) } : {}),
+  ...(body.tip.kind !== 'none' ? { kt: packJson(body.tip) } : {}),
 });
 function writeHash() {
   try {
@@ -945,6 +970,7 @@ function readBody(hash = location.hash.slice(1)) {
   o.midY = Number.isFinite(my) ? Math.round(Math.max(MID_Y.min, Math.min(MID_Y.max, my))) : MID_Y.def;
   const mp = readJson('kmb', hash);
   o.midParts = mp && cleanAxis(mp);
+  o.tip = cleanTip(readJson('kt', hash)); // ohne kt: kein Endstück
   return { ...o, parts: parts && cleanBody(parts, o.look), band: cleanBand(readJson('kband', hash), STYLES) };
 }
 function readHash(hash = location.hash.slice(1)) {
@@ -971,4 +997,5 @@ drawFeatherKit();
 drawLilyKit();
 drawBodyKit();
 drawMidKit();
+drawTipKit();
 update();

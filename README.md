@@ -21,6 +21,8 @@ Die Kurve kommt aus einer Vorlage und lässt sich in der Vorschau an den Punkten
 sie für eine S-Form. Looks: feine Linien, breite Stränge (mit Unterbrechung, Punkten, Haken, Aussparungen), Fahne
 (Federstriche), Band: das Muster aus dem Reiter „Band“ entlang der Kurve gebogen, mit spitzen, runden oder geraden Enden,
 und Tribal: eine Mittellinie mit sichelförmigen Dornen oder Schlaufen, gespiegelt, versetzt oder einseitig.
+Bei allen Strang-Looks (außer „Band“) kann ein Ende statt spitz auszulaufen in einem Endstück beginnen: Blüte, Lotus,
+Knospe, Flamme, Locke oder Punktrosette, wahlweise mit Punkten außen. Das Endstück bleibt beim Neu-Würfeln erhalten.
 Der Look „Achse“ setzt Gruppen kleiner Ornamente senkrecht auf die Mittelachse (Nabel, Brustbein, Wirbelsäule): Tropfen,
 Blätter, Rauten, Punkte, Halbmonde, Bögen, Querstriche und Tribal (Mittellinie mit gespiegelten Dornen), dazu Spitzen
 und seitliche Ausläufer. Mit „Mitte dazu“ kommt so

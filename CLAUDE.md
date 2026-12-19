@@ -20,6 +20,7 @@ npm run render -- mehndi 6 100   # Beispielbänder nach out/ (SVG + PNG, wenn rs
 npm run render -- feder 4 1      # Einzelfedern
 npm run render -- lilie 4 1      # Lilien (alle Looks)
 npm run render -- koerper 5 1    # Körperformen (alle Looks, Kurven-Vorlage wechselt je Nummer)
+npm run render -- endstueck 2 1  # Endstücke (jede Art an jedem Strang-Look)
 ```
 
 `npm run check` prüft Baukasten = Würfel, Punktabstände, Netz, Kegelform, Leitkurve und Abstände der Körperformen. Sonst gibt es **keine Tests und kein Linting**. Da die Engine deterministisch ist, dient `render` als Regressionstest
@@ -47,6 +48,7 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   lily.js          Lilie als Einzelmotiv (`renderLily`): 3D-Blüte, Knospen, Blätter, verdeckte Linien
   spine.js         Leitkurve (1–2 Bézierstücke) mit Bogenlänge, Abbildung (s, y) → Kurve, Vorlagen `SPINE_PRESETS`
   body.js          Körperformen (`renderBody`): Stränge entlang der Leitkurve, Verzierungen, Paar, „Mitte dazu“
+  tip.js           Endstück einer Körperlinie (`drawTip`): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette
   axis.js          Look „Achse“: Gruppen von Elementen auf der Mittelachse (`drawAxis`, `axisVariant`)
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
@@ -239,7 +241,7 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Looks sind Startwerte (`bodyVariant`), Bausteine in `BODY_PARTS` (kit.js, je Strang `w/y/a/b` + Nummer), durch `cleanBody`.
   `bodyPartsFor(count)` zeigt nur die Regler der vorhandenen Stränge.
 - Zustand `body` in main.js, Hash: `kseed`, `klook`, `ksp` (Punkte auf 0,5 mm), `kpr` (Vorlage), `kg` (Abstand zur Mitte),
-  `kh` (Hüftknochen), `k1` (nur eine Seite), `kb` (Bausteine). Achtung: `k` allein ist die Kegelform des Bandes.
+  `kh` (Hüftknochen), `k1` (nur eine Seite), `kb` (Bausteine), `kt` (Endstück). Achtung: `k` allein ist die Kegelform des Bandes.
 - Aussparungen (`CUTOUTS`, `cutoutShape`, `cutoutHeight` in geom.js): Löcher im selben Pfad (`fill-rule="evenodd"`), Loch
   ≥ `CUT_MIN` 0,8 mm, schwarzer Steg ≥ `CUT_BRIDGE` 0,5 mm. In body.js (`holesFor`) nur im breitesten Strang; Abstände werden
   auf der gebogenen Form gemessen (Punktraster), weil die Innenseite von Biegungen gestaucht wird. `holes` wird im Look
@@ -282,6 +284,15 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   Das Paar liefert seine rechte Fläche als `area` (Band: beschnittener Ausschnitt und Enden); Achsen-Elemente, die ihr
   näher als 0,3 mm kommen, entfallen. y = Versatz zur Mitte der Zeichnung. Druckhälften bekommen je die an der Achse
   geschnittene Hälfte. Hash: `kmid`, `kmseed`, `kmy`, `kmb` (durch `cleanAxis`).
+- Endstück (tip.js, Strang-Looks und Tribal, nicht „Band“/„Achse“): eigener Zustand `body.tip`, hängt **nicht** an der
+  Nummer (bleibt beim Neu-Würfeln und Look-Wechsel, alte Seeds unverändert), Hash `kt` (durch `cleanTip`, Regler `TIP_PARTS`
+  in kit.js). Sitzt an Strang 1 (bzw. der Mittellinie) am Anfang oder Ende; dort läuft der Strang nicht auf 0 aus, sondern
+  bleibt als Stiel `stemWidth` breit, die Enden-Art dieser Seite wird `gerade`. `drawTip` zeichnet in (u, v) ab dem
+  Strangende, `placeTip` (body.js) legt es starr an (Tangente am Ende, nicht gebogen). `core` berührt den Strang und zählt
+  als Strang (muss 0,3 mm frei von allen anderen Strängen sein, sonst kleiner probiert; zu Strang 1 nur am Übergang), `free`
+  (Blätter, Punkte) wird wie Verzierungen geprüft; spiegelbildliche Teile entfallen nur gemeinsam. Endstück steht vor den
+  übrigen Verzierungen (die weichen ihm aus), beim Tribal vor den Dornen. Lücken innerhalb des Endstücks ≥ 0,45 mm.
+  `npm run check` prüft jede Art an jedem Strang-Look samt Hautinseln ums Endstück; `npm run render -- endstueck 2 1`.
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
   Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur). Die Anfasser der Achse
   (`.axisedit`, axis-edit.js) greifen in der Capture-Phase, damit nicht zugleich die Leitkurve gezogen wird.

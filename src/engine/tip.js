@@ -1,4 +1,4 @@
-// Endstück einer Körperlinie (Reiter „Körper“): Blüte, Lotus, Knospe, Flamme, Locke oder Punktrosette an einem Ende
+// Endstück einer Körperlinie (Reiter „Körper“): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel oder Anhänger an einem Ende
 // von Strang 1. Das andere Ende läuft weiter spitz aus.
 //
 // Gezeichnet wird in einem eigenen Koordinatensystem (u, v): Der Strang endet in (0, 0) und kommt von u < 0, u zeigt vom
@@ -6,9 +6,10 @@
 // Ergebnis: core = Flächen, die den Strang berühren (zählen als Stränge), free = Flächen mit Abstand zu allem
 // (Blätter, Punkte). Lücken innerhalb des Endstücks sind ≥ 0,45 mm (0,3 mm + Luft für die Prüfung auf der Kurve).
 
-import { taperStroke } from './geom.js';
+import { taperStroke, pointInPoly } from './geom.js';
+import { gem, rhombus, kite } from './gem.js';
 
-export const TIP_KINDS = { none: 'ohne', bluete: 'Blüte', lotus: 'Lotus', knospe: 'Knospe', flamme: 'Flamme', locke: 'Locke', rosette: 'Punktrosette' };
+export const TIP_KINDS = { none: 'ohne', bluete: 'Blüte', lotus: 'Lotus', knospe: 'Knospe', flamme: 'Flamme', locke: 'Locke', rosette: 'Punktrosette', gabel: 'Gabel', anhaenger: 'Anhänger' };
 /** Startwerte; das Endstück hängt nicht an der Nummer (bleibt beim Neu-Würfeln und beim Wechsel des Looks). */
 export const TIP_DEFAULT = { kind: 'none', at: 'ende', size: 18, n: 7, dots: 'none', side: 'plus' };
 
@@ -64,6 +65,25 @@ function rays(n, A, r0, len, kind, want) {
   }
   return { angles: [], w: 0, d: 0 };
 }
+
+/** Randpunkte im Abstand von höchstens 0,15 mm. */
+function dense(poly) {
+  const out = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.15));
+    for (let j = 0; j < k; j++) out.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+  });
+  return out;
+}
+/** Kommen sich zwei Flächen außerhalb von skip näher als d? */
+function tooClose(A, B, d, skip) {
+  const b = dense(B).filter(([x, y]) => !skip(x, y));
+  return dense(A).some(([x, y]) => !skip(x, y) && b.some(([u, v]) => Math.hypot(x - u, y - v) < d));
+}
+
+/** Element der Achse (zentriert, Spitze oben) entlang u ab pos legen: oben = zum Strang hin. */
+const alongU = (polys, pos, h) => polys.map((q) => q.map(([x, y]) => [pos + y + h / 2, x]));
 
 /** Punkte außen vor den Blättern (eine Reihe auf dem Radius rOut, einer je Strahl). */
 const outerDots = (c, angles, rOut, size, d) => {
@@ -256,6 +276,75 @@ export function drawTip(t, sw) {
         const rho2 = rho + rd + GAP + r2;
         if (2 * rho2 * Math.sin(d / 2) >= 2 * r2 + GAP)
           for (const a of angles.slice(1)) free.push(circle(c[0] + rho2 * Math.cos(a - d / 2), c[1] + rho2 * Math.sin(a - d / 2), r2, 24));
+      }
+      break;
+    }
+    case 'gabel': {
+      // Die Linie läuft als Stange weiter, davon zweigen paarweise Zinken ab (Geweih); die Wurzeln liegen in der Stange
+      const L = Math.max(3, S * 0.8);
+      const w0 = Math.max(sw, S * 0.08, 0.8);
+      const beam = taperStroke([[-0.3, 0], [L, 0]], (q) => w0 * Math.pow(1 - q, 0.8), ['gerade', 'spitz']);
+      core.push(beam);
+      const hw = (u) => (w0 / 2) * Math.pow(Math.max(0, 1 - (u + 0.3) / (L + 0.3)), 0.8);
+      const k = clamp(Math.round(n / 2), 1, 4);
+      const wt = clamp(S * 0.05, 0.6, 2);
+      const inBeam = (x, y) => pointInPoly(x, y, beam);
+      const tines = [];
+      for (let j = 0; j < k; j++) {
+        const u0 = L * (k > 1 ? lerp(0.22, 0.7, j / (k - 1)) : 0.45);
+        const rw = Math.min(wt * 1.3, 2 * hw(u0) * 0.85 / Math.cos(38 * rad));
+        if (rw < 0.6) continue;
+        const lt = Math.max(2, S * 0.42 * (1 - (0.35 * j) / k));
+        const pair = [1, -1].map((sg) => {
+          const pts = [[u0, 0]];
+          let [x, y] = [u0, 0];
+          const N = 24;
+          for (let i = 1; i <= N; i++) {
+            const a = (38 - 22 * ((i - 0.5) / N)) * rad; // biegt sich leicht nach vorn
+            x += Math.cos(a) * (lt / N);
+            y += sg * Math.sin(a) * (lt / N);
+            pts.push([x, y]);
+          }
+          return taperStroke(pts, (q) => rw * Math.pow(1 - q, 0.85), ['gerade', 'spitz']);
+        });
+        // Zinken einer Seite halten Abstand zueinander (die Wurzeln in der Stange zählen nicht)
+        if (tines.some((q) => tooClose(pair[0], q, GAP, inBeam))) continue;
+        tines.push(...pair);
+      }
+      core.push(...tines);
+      if (t.dots === 'aussen') {
+        const r = clamp(S * 0.04, 0.4, 1);
+        free.push(circle(L + GAP + 0.3 + r, 0, r, 24));
+      }
+      break;
+    }
+    case 'anhaenger': {
+      // Die Linie endet spitz, dahinter hängt eine Kette: Punkte, Tropfen, Raute und zuletzt ein Kristall
+      const Ls = Math.max(1.5, S * 0.15);
+      core.push(taperStroke([[-0.3, 0], [Ls, 0]], (q) => Math.max(sw, 0.6) * Math.pow(1 - q, 0.9), ['gerade', 'spitz']));
+      const seq = ['punkt', 'tropfen', 'punkt', 'raute', 'punkt', 'tropfen', 'punkt'].slice(0, clamp(n - 1, 0, 7));
+      seq.push('kristall');
+      const sp = GAP + 0.15;
+      let pos = Ls + sp;
+      for (const e of seq) {
+        if (e === 'punkt') {
+          const r = clamp(S * 0.035, 0.4, 1.2);
+          free.push(circle(pos + r, 0, r, 24));
+          pos += 2 * r + sp;
+        } else if (e === 'tropfen') {
+          const [w, h] = [Math.max(0.9, S * 0.1), Math.max(1.5, S * 0.16)];
+          free.push(petal([pos, 0], 0, 0, h, w, 'drop'));
+          pos += h + sp;
+        } else {
+          const [w, h] = e === 'raute' ? [Math.max(1, S * 0.13), Math.max(1.5, S * 0.2)] : [Math.max(1.4, S * 0.3), Math.max(2, S * 0.45)];
+          const g = gem((e === 'raute' ? rhombus : kite)(w, h), Math.min(w, h) * 0.08);
+          free.push(...alongU(g, pos, h));
+          pos += h + sp;
+        }
+      }
+      if (t.dots === 'aussen') {
+        const r = clamp(S * 0.035, 0.4, 1.2);
+        free.push(circle(pos + r, 0, r, 24));
       }
       break;
     }

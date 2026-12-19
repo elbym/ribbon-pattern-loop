@@ -9,12 +9,14 @@
 import { createRng } from './rng.js';
 import { dotGrid, pointInPoly, taperStroke } from './geom.js';
 import { makeSpine } from './spine.js';
+import { gem, rhombus, kite } from './gem.js';
 import { drawTribal } from './body.js'; // Kreis-Import: wird erst beim Zeichnen gebraucht
 
 export const MAX_GROUPS = 4;
 export const AXIS_ELEMENTS = {
   tropfen: 'Tropfen', blatt: 'Blatt', raute: 'Raute', punkt: 'Punkt', punkte: 'drei Punkte', halbmond: 'Halbmond',
-  bogen: 'Bogen', strich: 'Querstrich', tribal: 'Tribal',
+  bogen: 'Bogen', strich: 'Querstrich', tribal: 'Tribal', edelstein: 'Raute facettiert', kristall: 'Kristall',
+  kette: 'Kette (Strich, Punkt)',
 };
 /** Elemente, die gewürfelt werden (Reihenfolge fest, sonst ändern sich alte Nummern). Tribal kommt am Ende dazu. */
 const ROLLED = ['tropfen', 'blatt', 'raute', 'punkt', 'punkte', 'halbmond', 'bogen', 'strich'];
@@ -126,6 +128,20 @@ function element(kind, w, h) {
       // waagerechte Linse, spitz auslaufend
       const th = clamp(h * 0.22, MIN_LINE, 3);
       return [ring(48, (a) => [(w / 2) * Math.cos(a), (th / 2) * Math.sin(a) * Math.abs(Math.sin(a))])];
+    }
+    case 'edelstein':
+      return gem(rhombus(w, h), Math.min(w, h) * 0.08);
+    case 'kristall':
+      return gem(kite(w, h), Math.min(w, h) * 0.08);
+    case 'kette': {
+      // senkrechter Strich oben, Punkt darunter; als Gruppe wiederholt: Strich, Punkt, Strich, Punkt …
+      const bl = Math.max(1.2, h * 0.55);
+      const gap = 0.6;
+      const r = Math.max(0.4, Math.min(clamp(w / 5, 0.4, 2), (h - bl - gap) / 2));
+      const bw = clamp(w / 6, MIN_LINE, 1.6);
+      const H = bl + gap + 2 * r;
+      const bar = ring(48, (a) => [(bw / 2) * Math.sin(a) * Math.abs(Math.sin(a)), -H / 2 + bl / 2 - (bl / 2) * Math.cos(a)]);
+      return [bar, circle(0, H / 2 - r, r)];
     }
     default:
       return [];

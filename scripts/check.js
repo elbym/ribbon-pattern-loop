@@ -295,6 +295,13 @@ function islands(shapes, tag) {
         for (const [k, x] of Object.entries(v)) if (typeof x === 'number') assert.ok(Math.abs(cleanBody(v, look)[k] - x) < 1e-3, `Körper ${look} ${seed}: ${k} außerhalb der Regler`);
         verify(renderBody({ seed, look, spine: pr.pts, gap: key === 'schluessel' ? 0 : 25 }), look, `Körper ${look}/${key}/${seed}`);
       }
+  // Neue Elemente der Achse (nicht gewürfelt, deshalb hier eigens): facettierte Raute, Kristall, Kette, groß und klein
+  for (const [e, sizes] of [['edelstein', [5, 9, 16, 30]], ['kristall', [6, 12, 22, 40]], ['kette', [3, 6, 12]]])
+    for (const s1 of sizes)
+      for (const o1 of ['none', 'punkte', 'dorn']) {
+        const parts = cleanBody({ ...bodyLookVariant('achse', 2), groups: 2, e1: e, n1: 3, s1, r1: e === 'kette' ? 1 : 0.6, f1: 0.7, d1: 1, t1: 6, k1: 'beide', o1, a1: 4, g1: 3, e2: e, n2: 1, s2: s1 * 1.5, r2: 0.5, t2: 0, o2: 'none' }, 'achse');
+        verify(renderBody({ seed: 1, look: 'achse', parts }), 'achse', `Achse ${e}/${s1}/${o1}`);
+      }
   // Endstücke: jede Art an jedem Strang-Look, beide Enden, klein und groß. Ohne Endstück bleibt alles wie vorher (oben).
   // Hautinseln auch hier prüfen (Locke, Kelch des Lotus).
   const kinds = Object.keys(TIP_KINDS).filter((k) => k !== 'none');

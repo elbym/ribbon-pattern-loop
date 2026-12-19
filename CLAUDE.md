@@ -48,7 +48,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   lily.js          Lilie als Einzelmotiv (`renderLily`): 3D-Blüte, Knospen, Blätter, verdeckte Linien
   spine.js         Leitkurve (1–2 Bézierstücke) mit Bogenlänge, Abbildung (s, y) → Kurve, Vorlagen `SPINE_PRESETS`
   body.js          Körperformen (`renderBody`): Stränge entlang der Leitkurve, Verzierungen, Paar, „Mitte dazu“
-  tip.js           Endstück einer Körperlinie (`drawTip`): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette
+  tip.js           Endstück einer Körperlinie (`drawTip`): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel, Anhänger
+  gem.js           facettierte Steine (`gem`): Rahmen als Schlüsselloch-Polygon + vier Facetten; Raute, Kristall
   axis.js          Look „Achse“: Gruppen von Elementen auf der Mittelachse (`drawAxis`, `axisVariant`)
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
@@ -293,6 +294,14 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
   (Blätter, Punkte) wird wie Verzierungen geprüft; spiegelbildliche Teile entfallen nur gemeinsam. Endstück steht vor den
   übrigen Verzierungen (die weichen ihm aus), beim Tribal vor den Dornen. Lücken innerhalb des Endstücks ≥ 0,45 mm.
   `npm run check` prüft jede Art an jedem Strang-Look samt Hautinseln ums Endstück; `npm run render -- endstueck 2 1`.
+  „Gabel“: Zinken wurzeln in der Stange (core, berühren sich dort); Zinken einer Seite, die sich außerhalb der Stange
+  näher als 0,45 mm kämen, entfallen paarweise (`tooClose`). „Anhänger“: kurze Spitze (core), dahinter eine Kette aus
+  Punkten, Tropfen, Raute und Kristall (free, Steine aus gem.js).
+- Steine (gem.js): Rahmen ≥ 0,6 mm, Haut zum Stein 0,8 mm (Hautinsel läuft nicht zu), Facetten-Fugen 0,6 mm. Der Rahmen ist
+  **ein** Polygon mit Schlitz der Breite 0 (äußerer Umriss, dann innerer rückwärts), damit er ohne Löcher/`evenodd` durch
+  Achse, Endstück und Prüfung geht. Zu klein: erst ohne Facetten, dann gefüllt. Achsen-Elemente `edelstein`, `kristall`,
+  `kette` (Strich + Punkt) stehen in `AXIS_ELEMENTS`, aber **nicht** in `ROLLED` (alte Nummern bleiben); `npm run check`
+  prüft sie eigens.
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
   Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur). Die Anfasser der Achse
   (`.axisedit`, axis-edit.js) greifen in der Capture-Phase, damit nicht zugleich die Leitkurve gezogen wird.

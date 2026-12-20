@@ -31,6 +31,7 @@ import { KNOT } from './knot.js';
 import { PEACOCK } from './feather.js';
 import { MANDALA, SWAG } from './lace.js';
 import { HEART, SCROLL, ROSETTE } from './garter.js';
+import { GEMS, CRYSTALS, BOWLS, ANTLER, CURLHEART } from './jewel.js';
 
 // ---------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
@@ -710,6 +711,12 @@ MOTIFS.swag = SWAG; // Punktgirlande (lace.js)
 MOTIFS.heart = HEART; // Herz fürs Strumpfband (garter.js)
 MOTIFS.rosette = ROSETTE; // Blüte, Sonnenscheibe, Blumenspitze (garter.js)
 MOTIFS.scroll = SCROLL; // Schnörkel fürs Strumpfband (garter.js)
+// Schmuck-Motive (jewel.js): nur über den Baukasten, in keinem Stil gewürfelt (alte Nummern bleiben gleich)
+MOTIFS.gems = GEMS;
+MOTIFS.crystals = CRYSTALS;
+MOTIFS.bowls = BOWLS;
+MOTIFS.antler = ANTLER;
+MOTIFS.curlheart = CURLHEART;
 
 // ---------------------------------------------------------------------------
 // Zwickel: Zierelemente in den Lücken zwischen zwei Hauptmotiven (Option "Zwickel").
@@ -753,7 +760,13 @@ export const SEPARATORS = {
   thick: { label: 'Balken' },
   gap: { label: 'Abstand' },
   inlay: { label: 'Balken mit Aussparungen' },
+  // nur über den Baukasten (in keinem Stil gewürfelt)
+  kette: { label: 'Strich-Punkt-Kette' },
+  perlen: { label: 'Doppellinie mit Punkten' },
 };
+
+/** Lücke zwischen zwei Teilen einer Trennlinie (sichtbare Haut, Konturen mitgerechnet). */
+const SEP_GAP = 0.35;
 
 /** Höhe einer Trennlinie in mm, abhängig von Linienstärke und Kachelbreite. */
 export function separatorHeight(kind, sw, w, size = 1) {
@@ -762,6 +775,8 @@ export function separatorHeight(kind, sw, w, size = 1) {
   if (kind === 'single') return sw;
   if (kind === 'thick') return Math.max(sw * 2.5, w * 0.06);
   if (kind === 'inlay') return Math.max(2.4, w * 0.16);
+  if (kind === 'kette') return 2 * Math.max(sw * 1.1, w * 0.025) + sw; // Punkt mit Kontur
+  if (kind === 'perlen') return 2 * sw + 2 * (Math.max(sw, w * 0.022) + sw / 2 + SEP_GAP);
   return sw * 2 + Math.max(sw * 1.5, w * 0.05); // double
 }
 
@@ -787,6 +802,27 @@ export function drawSeparator(kind, L, h, sw, { w = L, x0 = 0, hole = 'raute' } 
       }
     }
     return `<path d="${d}" fill="#000" stroke="none" fill-rule="evenodd"/>`;
+  }
+  if (kind === 'kette' || kind === 'perlen') {
+    // Je Kachel k gleiche Abschnitte (nahtlos); x0 = Lage dieses Stücks im Band
+    const rv = kind === 'kette' ? h / 2 : h / 2 - sw - SEP_GAP; // sichtbarer Punktradius (mit Kontur)
+    const r = Math.max(0.15, rv - sw / 2);
+    if (kind === 'perlen' && rv - sw / 2 < 0.15) return line(0, sw / 2, L, sw / 2) + line(0, h - sw / 2, L, h - sw / 2); // zu schmal für Punkte
+    const want = kind === 'kette' ? Math.max(2 * (2 * rv + SEP_GAP) + 1.2, w / 5) : Math.max(2 * rv + 1.5, w / 8);
+    const k = Math.max(1, Math.round(w / want));
+    const step = w / k;
+    let out = kind === 'perlen' ? line(0, sw / 2, L, sw / 2) + line(0, h - sw / 2, L, h - sw / 2) : '';
+    for (let i = Math.floor(x0 / step) - 1; i * step - x0 <= L + step; i++) {
+      const x = i * step - x0;
+      if (x >= -rv && x <= L + rv) out += circle(x, h / 2, r);
+      if (kind === 'kette') {
+        // Strich zwischen zwei Punkten, runde Kappen: Lücke = SEP_GAP
+        const a = Math.max(0, x + rv + SEP_GAP + sw / 2);
+        const b = Math.min(L, x + step - rv - SEP_GAP - sw / 2);
+        if (b - a > 0.2) out += line(a, h / 2, b, h / 2);
+      }
+    }
+    return out;
   }
   if (kind === 'single') return line(0, h / 2, L, h / 2);
   return line(0, sw / 2, L, sw / 2) + line(0, h - sw / 2, L, h - sw / 2);

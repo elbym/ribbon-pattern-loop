@@ -51,6 +51,8 @@ src/engine/        reine Logik, kein DOM – läuft im Browser und in Node
   tip.js           Endstück einer Körperlinie (`drawTip`): Blüte, Lotus, Knospe, Flamme, Locke, Punktrosette, Gabel, Anhänger, Ranke, Krone
   gem.js           facettierte Steine (`gem`): Rahmen als Schlüsselloch-Polygon + vier Facetten; Raute, Kristall
   axis.js          Look „Achse“: Gruppen von Elementen auf der Mittelachse (`drawAxis`, `axisVariant`)
+  elements.js      Elemente der Achse als reine Geometrie (`element`): Tropfen … Herz; auch von jewel.js genutzt
+  jewel.js         Schmuck-Motive fürs Band (nur Baukasten): `gems`, `crystals`, `bowls`, `antler`, `curlheart`; Krone, Kristall-Anhänger
   styles.js        Stil-Vorgaben: welche Motive in welcher Rolle wie oft (Gewichte)
   compose.js       Seed + Stil + Verspieltheit -> Aufbau des Bandes (Daten)
   render.js        Aufbau + Maße + Ornament-Optionen -> SVG-String; OPTIONS-Liste
@@ -312,6 +314,17 @@ Pro Muster frei an/aus. Reihenfolge = Bitmaske im URL-Hash (`o=`), definiert in 
 - Anfasser liegen als Gruppe `.spine` im Vorschau-SVG (nicht im Export), Größe in Bildschirm-Pixeln; der Ausschnitt der
   Vorschau wird so erweitert, dass jeder Anfasser greifbar ist (wächst während eines Zugs nur). Die Anfasser der Achse
   (`.axisedit`, axis-edit.js) greifen in der Capture-Phase, damit nicht zugleich die Leitkurve gezogen wird.
+
+### Schmuck-Motive (`jewel.js`, nur Baukasten)
+- `gems` (facettierte Rauten/Kristalle), `crystals` (Kristall-Fransen), `bowls` (Schalen-Bögen, `open` = Kachel kopfüber),
+  `antler` (Geweih-Zweige), `curlheart` (Herz der Achse, umgedreht). Stehen in `MOTIFS` und `PARTS`, aber in **keinem Stil**
+  (alte Nummern bleiben gleich). Trennlinien `kette` und `perlen` (motifs.js, je Kachel nahtlos, Lücke `SEP_GAP`),
+  Mittelstück `krone` (`drawCrown`: Endstück „Krone“ aus tip.js, bleibt in der Zeilenhöhe) und Anhänger `kristall`
+  (`crystalPendant`) nur über `MEDALLION_PARTS`.
+- Flächen sind gefüllte Polygone mit `stroke="none"` (`fillPolys`), sonst liefen die Facetten-Fugen (0,6 mm) zu. Rand zur
+  Nachbarzeile `rim(sw)`; Zwischenstücke werden verkleinert, bis sie 0,35 mm frei sind (`gapBetween`).
+- `npm run check` rendert jede Einstellung aus `PARTS` in drei Kachelgrößen, prüft Schwarz, Kegelform und die Lücken
+  zwischen den Flächen; `npm run render -- schmuck 3 1 all`.
 
 ### Neues Motiv hinzufügen
 1. Eintrag in `MOTIFS` (motifs.js): `label`, `aspect`, optional `fillerM`, `variant(rng, c)`, `draw(w, h, p, ctx)`.

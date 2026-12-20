@@ -4,6 +4,7 @@ import { MOTIFS, GUSSET_BOX, drawGusset, separatorHeight, drawSeparator } from '
 import { n, g, circle, line, path, dropPath } from './svg.js';
 import { stipple } from './geom.js';
 import { createRng } from './rng.js';
+import { drawCrown, crystalPendant } from './jewel.js';
 
 /** Ornament-Optionen (Reihenfolge = Reihenfolge in der Oberfläche). */
 export const OPTIONS = [
@@ -78,7 +79,7 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
       // Äußere Linien können am Mittelstück unterbrochen sein, sonst laufen sie quer hindurch
       const spans = row.open && medallion ? [[0, medallion.cx - medallion.R], [medallion.cx + medallion.R, L]] : [[0, L]];
       for (const [a, b] of spans) parts.push(`<g transform="translate(${n(a)} ${n(y)})">${drawSeparator(row.kind, b - a, h, sw, { w, x0: a, hole: row.hole })}</g>`);
-      if (row.kind === 'single') lines.push([y + h / 2, y + h / 2]);
+      if (row.kind === 'single' || row.kind === 'kette') lines.push([y + h / 2, y + h / 2]);
       else if (row.kind !== 'gap') lines.push([y + sw / 2, y + h - sw / 2]);
       y += h;
       bottom = Math.max(bottom, y);
@@ -148,11 +149,13 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     if (med) {
       const kind = design.medallion.kind || (design.organic ? 'lotus' : 'fan');
       const medW = 2 * med.R;
-      const medH = kind === 'fan' ? med.R : medW * (kind === 'arch' ? 0.75 : 0.62);
+      // Krone bleibt in ihrer Zeile (Strahl und Punkt liefen sonst in die Nachbarzeile)
+      const medH = kind === 'fan' ? med.R : kind === 'krone' ? h : medW * (kind === 'arch' ? 0.75 : 0.62);
       const mctx = makeCtx(rowSw, Math.min(medW, medH) * 0.6);
       mctx.echoStyle = row.fx?.echoStyle || 'line';
       if (row.fx?.echoStyle === 'none') mctx.echoGap = 0;
-      const D = MOTIFS[kind].draw(medW, medH, design.medallion[kind], mctx);
+      // Krone (jewel.js): nur aus dem Baukasten, gefüllte Flächen ohne Kontur
+      const D = kind === 'krone' ? { body: drawCrown(medW, medH, design.medallion.krone, rowSw) } : MOTIFS[kind].draw(medW, medH, design.medallion[kind], mctx);
       const content = D.body + dotsFor(D.regions, mctx, design.seed * 31 + 9999);
       overlays.push(
         `<g transform="${t}"${sAttr}><g transform="translate(${n(med.cx - med.R)} ${n(h - medH)})">${content}</g></g>`
@@ -178,7 +181,11 @@ export function render(design, { length = 200, repeats = 8, strokeWidth = 0.6, o
     const y0 = tipY ?? H;
     const kind = design.medallion.pendant;
     let s = '';
-    if (kind === 'chain') {
+    if (kind === 'kristall') {
+      const P = crystalPendant(cx, y0, u, sw);
+      s += P.svg;
+      maxY = Math.max(maxY, P.bottom);
+    } else if (kind === 'chain') {
       let yy = y0;
       [0.16, 0.13, 0.1].forEach((f) => {
         s += circle(cx, yy + u * f + u * 0.1, Math.max(u * f, sw * 0.6));

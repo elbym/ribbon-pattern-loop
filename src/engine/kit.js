@@ -153,6 +153,32 @@ export const PARTS = {
     between: pick('Zwischen den Herzen', { scales: 'Schuppen', drop: 'Tropfen', none: 'nichts' }),
     eyelet: bool('Öse an der Spitze'),
   },
+  // Schmuck-Motive (jewel.js), nur über den Baukasten
+  gems: {
+    shape: pick('Stein', { raute: 'Raute', kristall: 'Kristall' }),
+    edge: pick('Dazwischen', { dot: 'Punkt', gem: 'kleine Raute', none: 'nichts' }),
+  },
+  crystals: {
+    short: bool('Kurze Kristalle dazwischen'),
+    stem: bool('An einem Stiel'),
+    dot: bool('Punkt an der Spitze'),
+  },
+  bowls: {
+    drop: pick('Tropfen in der Schale', { fill: 'schwarz', line: 'Kontur', none: 'keiner' }),
+    edge: pick('Am Treffpunkt', { dot: 'Punkt', spike: 'Spitze', none: 'nichts' }),
+    inner: bool('Zweiter Bogen innen'),
+    open: pick('Öffnung', { aussen: 'von der Linie weg', linie: 'zur Linie hin' }),
+  },
+  antler: {
+    tines: num('Zinken je Kachel', 1, 3, 1, 2),
+    lean: pick('Neigung', { rechts: 'nach rechts', links: 'nach links' }),
+    both: bool('Nach beiden Seiten'),
+    fork: bool('Mit Nebenzinke'),
+    tipDot: bool('Punkt an der Spitze'),
+  },
+  curlheart: {
+    edge: pick('Dazwischen', { dot: 'Punkt', drop: 'Tropfen', none: 'nichts' }),
+  },
 };
 
 /** Bausteine der Einzelfeder in den Looks fließend, Ornament und Locken (Felder aus plumeVariant). */
@@ -223,8 +249,8 @@ export const FX_PARTS = {
   gusset: pick('Zwickel', { drop: 'Tropfen', sprig: 'Zweig', dots: 'Punkte', none: 'keine' }),
 };
 export const MEDALLION_PARTS = {
-  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus', arch: 'Spitzbogen' }),
-  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', feather: 'Feder', none: 'keiner' }),
+  kind: pick('Mittelstück', { fan: 'Fächer', lotus: 'Lotus', arch: 'Spitzbogen', krone: 'Krone' }),
+  pendant: pick('Anhänger', { drops: 'Tropfen', chain: 'Kette', tassel: 'Quaste', feather: 'Feder', none: 'keiner', kristall: 'Kette mit Kristall' }),
 };
 
 const obj = (v) => (v && typeof v === 'object' ? v : {});

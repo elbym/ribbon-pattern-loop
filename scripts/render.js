@@ -5,9 +5,11 @@
 // Stil "lilie" rendert Lilien in allen Looks:        npm run render -- lilie 4 1
 // Stil "koerper" rendert Körperformen (Paar) in allen Looks, Kurven-Vorlage wechselt je Nummer: npm run render -- koerper 5 1
 // Stil "endstueck" rendert jedes Endstück an den Strang-Looks (Ende/Anfang im Wechsel): npm run render -- endstueck 2 1
+// Stil "schmuck" rendert die Schmuck-Motive (nur Baukasten) mit den neuen Trennlinien, Krone und Kristall-Anhänger:
+//   npm run render -- schmuck 3 1 all
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { generate, describe, renderFeather, LOOKS, renderLily, LILY_LOOKS, lilySliders, renderBody, BODY_LOOKS, SPINE_PRESETS, presetGap, TIP_KINDS, TIP_DEFAULT } from '../src/engine/index.js';
+import { generate, describe, renderFeather, LOOKS, renderLily, LILY_LOOKS, lilySliders, renderBody, BODY_LOOKS, SPINE_PRESETS, presetGap, TIP_KINDS, TIP_DEFAULT, MOTIFS, createRng, cleanKit } from '../src/engine/index.js';
 
 // Optional 4. Argument: Optionen, kommagetrennt, z. B. weight,echo,organic  (oder "all", "-" = keine)
 // Optional 5. und 6. Argument: Länge in mm und Dichte, z. B. npm run render -- lace 4 1 all 550 22
@@ -26,6 +28,24 @@ function save(name, svg) {
 
 for (let i = 0; i < +count; i++) {
   const seed = +start + i;
+  if (style === 'schmuck') {
+    for (const motif of ['gems', 'crystals', 'bowls', 'antler', 'curlheart']) {
+      const M = MOTIFS[motif];
+      const p = M.variant(createRng(seed * 13 + motif.length), 0.7);
+      const seps = ['kette', 'perlen'];
+      const rows = [
+        { type: 'sep', kind: seps[seed % 2] },
+        { type: 'motif', motif, role: 'main', m: 1, dir: 'down', aspect: (M.aspect.main[0] + M.aspect.main[1]) / 2, p },
+        { type: 'sep', kind: seps[(seed + 1) % 2] },
+        { type: 'motif', motif, role: 'filler', m: 2, dir: 'down', aspect: M.aspect.small[0], p },
+      ];
+      const kit = cleanKit({ rows, medallion: { kind: seed % 2 ? 'krone' : 'fan', pendant: 'kristall' } });
+      const { svg, width, height } = generate({ seed, style: 'geometric', complexity: 0.6, symmetric: false, length: +length, repeats: +repeats, strokeWidth: 0.5, opts, kit });
+      save(`out/schmuck-${motif}-${seed}`, svg);
+      console.log(`out/schmuck-${motif}-${seed}`, `${width.toFixed(1)} × ${height.toFixed(1)} mm`);
+    }
+    continue;
+  }
   if (style === 'endstueck') {
     const keys = Object.keys(SPINE_PRESETS);
     const pk = keys[i % keys.length];

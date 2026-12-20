@@ -60,6 +60,10 @@ Körperformen (Bauch und Hüfte): zwei Fotos von Margo Evardson auf Unsplash (ve
 - **Neu würfeln**: neue Variante. Die Nummer daneben stellt ein Muster exakt wieder her.
 - **Baukasten**: Zeile antippen und Motiv, Form, Höhe, Wiederholungen, Linienstärke, Versatz und Richtung einstellen.
   Zeilen hinzufügen, verschieben, verdoppeln, löschen. „Zurück“ (←) nimmt Schritte zurück.
+  Nur im Baukasten (nicht gewürfelt) gibt es Schmuck-Motive: facettierte Rauten, Kristall-Fransen, Schalen-Bögen,
+  Geweih-Zweige und Herzen mit Locken, dazu die Trennlinien „Strich-Punkt-Kette“ und „Doppellinie mit Punkten“, das
+  Mittelstück „Krone“ und den Anhänger „Kette mit Kristall“. Steine mit Facetten brauchen breite Bänder (etwa ab 15 mm
+  Zeilenhöhe, z. B. am Oberschenkel); kleiner werden sie einfacher gezeichnet.
 - **Stil**: legt fest, welche Grundformen vorkommen.
 - **Dichte**: wie oft sich das Hauptmotiv über die Länge wiederholt.
 - **Verspieltheit**: mehr Zeilen, mehr Details.

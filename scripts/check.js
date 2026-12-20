@@ -1,6 +1,6 @@
 // Selbstprüfung der Engine: npm run check. Bricht beim ersten Fehler ab.
 import assert from 'node:assert/strict';
-import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
+import { renderLily, LILY_LOOKS, lilySliders, lilyLookVariant, cleanLily, generate, kitFrom, cleanKit, MOTIFS, STYLES, PARTS, createRng, cleanParts, GARTER_PRESETS, compose, OPTIONS, bend, coneMap, limb, printPages } from '../src/engine/index.js';
 import { stipple, hatchIn, pointInPoly, CUTOUTS } from '../src/engine/geom.js';
 import { renderBody, BODY_LOOKS, bodyLookVariant, cleanBody, cleanTip, cleanFan, TIP_KINDS, SPINE_PRESETS, makeSpine, smoothSpine, splitSpine, cleanSpine } from '../src/engine/index.js';
 
@@ -110,6 +110,62 @@ for (const t of GARTER_PRESETS)
   assert.equal(bend(band, { lower: 550, dist: 40 }), band);
   assert.equal(bend(band, { lower: 50, dist: 10 }), null);
   assert.equal(printPages(band.svg).length, 3);
+}
+
+
+// Schmuck-Motive (nur Baukasten): jede Einstellung, kleine und große Kacheln, mit und ohne Optionen. Rein schwarz, biegbar,
+// und gefüllte Flächen ohne Kontur (Steine, Herz, Zinken) berühren sich oder lassen 0,3 mm Haut.
+{
+  const all = Object.fromEntries(OPTIONS.map((o) => [o.key, true]));
+  const combos = (parts) => {
+    let out = [{}];
+    for (const [k, d] of Object.entries(parts)) {
+      const vals = d.type === 'bool' ? [false, true] : d.type === 'pick' ? Object.keys(d.options) : [d.min, d.max];
+      out = out.flatMap((o) => vals.map((v) => ({ ...o, [k]: v })));
+    }
+    return out;
+  };
+  const sub = (d) => d.split('M').filter(Boolean).map((t) => t.replace(/Z$/, '').split('L').map((q) => q.split(' ').map(Number)));
+  const gap = (A, B) => {
+    const sd = (p, a, b) => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    };
+    let m = Infinity;
+    for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (let i = 0; i < Q.length; i++) m = Math.min(m, sd(p, Q[i], Q[(i + 1) % Q.length]));
+    if (A.some(([x, y]) => pointInPoly(x, y, B)) || B.some(([x, y]) => pointInPoly(x, y, A))) return 0;
+    return m;
+  };
+  for (const motif of ['gems', 'crystals', 'bowls', 'antler', 'curlheart'])
+    for (const p of combos(PARTS[motif]))
+      for (const [length, repeats] of [[120, 10], [550, 22], [300, 8]])
+        for (const opts of [{}, all]) {
+          const M = MOTIFS[motif];
+          const tag = `Schmuck ${motif} ${JSON.stringify(p)} ${length}/${repeats}`;
+          const rows = [
+            { type: 'sep', kind: 'kette' },
+            { type: 'motif', motif, role: 'main', m: 1, dir: 'down', aspect: M.aspect.main[0], p },
+            { type: 'sep', kind: 'perlen' },
+            { type: 'motif', motif, role: 'filler', m: 2, dir: 'up', aspect: M.aspect.small[1], p },
+          ];
+          const kit = cleanKit({ rows, medallion: { kind: 'krone', pendant: 'kristall' } });
+          assert.ok(kit && kit.rows[1].motif === motif, `${tag}: Baukasten verwirft das Motiv`);
+          const a = generate({ seed: 1, style: 'geometric', complexity: 0.6, symmetric: false, length, repeats, strokeWidth: 0.5, opts, kit });
+          assert.ok(!/NaN|Infinity|undefined/.test(a.svg), `${tag}: kaputt`);
+          assert.ok(!/#(?!000\b)[0-9a-f]{3,6}|white|#fff/i.test(body(a.svg)), `${tag}: nicht nur Schwarz`);
+          const b = bend(a, { lower: length * 0.95, dist: 60 });
+          assert.ok(b && !/NaN|undefined|transform=/.test(b.svg), `${tag}: Kegelform`);
+          if (opts.center) continue; // Flächen einmal je Einstellung messen (ohne Optionen) genügt
+          for (const [, d] of a.svg.matchAll(/<path d="([^"]*)" fill="#000" stroke="none"\/>/g)) {
+            const ps = sub(d);
+            for (let i = 0; i < ps.length; i++)
+              for (let j = 0; j < i; j++) {
+                const g = gap(ps[i], ps[j]);
+                assert.ok(g < 0.01 || g >= 0.295, `${tag}: nur ${g.toFixed(2)} mm zwischen zwei Flächen`);
+              }
+          }
+        }
 }
 
 
